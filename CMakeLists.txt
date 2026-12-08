@@ -91,6 +91,7 @@ if(BUILD_TESTING)
     )
     target_link_libraries(platform-ipc-test PRIVATE Qt6::Core Qt6::Network Qt6::Widgets Qt6::Test)
     add_test(NAME platform-ipc-test COMMAND platform-ipc-test)
+    set_tests_properties(platform-ipc-test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     qt_add_executable(notification-sanitizer-test
         tests/qa/notifications_sanitizer_test.cpp
