@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+MimeType=all/all;
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+X-KDE-Priority=TopLevel
+Actions=sendWithKDrop;
+
+[Desktop Action sendWithKDrop]
+Name=Send with KDrop
+Icon=kdrop
+Exec=kdrop --send %F

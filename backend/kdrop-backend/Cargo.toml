@@ -1,0 +1,26 @@
+[package]
+name = "kdrop-backend"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+description = "Structured KDrop adapter for Owly's Rust AirDrop and radio APIs"
+
+[dependencies]
+owly-airdrop = { git = "https://github.com/t4t5/owly", rev = "9d4b0fe23ba0625922eb500115093a0d738da749", features = ["mdns"] }
+owlyd = { git = "https://github.com/t4t5/owly", rev = "9d4b0fe23ba0625922eb500115093a0d738da749" }
+owly-radio = { git = "https://github.com/t4t5/owly", rev = "9d4b0fe23ba0625922eb500115093a0d738da749" }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde_json = "1"
+tokio = { version = "1", features = ["io-std", "io-util", "macros", "rt-multi-thread", "sync", "time"] }
+uuid = { version = "1", features = ["v4"] }
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.31", features = ["fs", "user"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "deny"

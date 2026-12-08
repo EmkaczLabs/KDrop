@@ -1,3 +1,3 @@
 # Release process
 
-KDrop has no release artifacts yet. Before a stable release, require a clean build, automated tests, CI success, Arch package build, documented dependency/license inventory, screenshots of the actual application, completed hardware acceptance, and review of all known issues. Never label mock-backend behavior as physical interoperability evidence.
+The release workflow builds and tests the project on GitHub-hosted runners and prepares a checksum-backed Arch package as a reviewed draft from a tag. Mock mode now covers deterministic transfer scenarios in CI. Do not publish a stable release until the complete feature acceptance criteria pass, including remaining preference controls, installed Dolphin integration, physical hardware acceptance, actual application screenshots and review of all known issues. Never label mock-backend behavior as physical interoperability evidence. The current development build is not ready for a stable v0.1.0 release.

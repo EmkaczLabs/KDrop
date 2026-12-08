@@ -13,10 +13,45 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
+find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 Widgets)
 find_package(KF6Kirigami 6.0 REQUIRED)
+find_package(KF6Notifications 6.0 REQUIRED)
+find_package(KF6StatusNotifierItem 6.0 REQUIRED)
+find_program(CARGO_EXECUTABLE cargo REQUIRED)
+qt_policy(SET QTP0004 NEW)
 
-qt_add_executable(kdrop src/main.cpp src/backend.cpp src/backend.h)
+set(KDROP_CARGO_TARGET_DIR "${CMAKE_BINARY_DIR}/cargo-target")
+set(KDROP_HELPER_CARGO_OUTPUT "${KDROP_CARGO_TARGET_DIR}/release/kdrop-backend")
+set(KDROP_HELPER_OUTPUT "${CMAKE_BINARY_DIR}/kdrop-backend")
+file(GLOB_RECURSE KDROP_BACKEND_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/backend/kdrop-backend/src/*.rs")
+add_custom_command(
+    OUTPUT "${KDROP_HELPER_OUTPUT}"
+    # Keep host makepkg compiler flags out of ring's C build and avoid tuning
+    # release artifacts to the machine that happened to build them. Cargo's
+    # release profile still optimizes for its target triple baseline.
+    COMMAND "${CMAKE_COMMAND}" -E env --unset=CFLAGS --unset=CXXFLAGS --unset=LDFLAGS
+        --unset=RUSTFLAGS --unset=CARGO_ENCODED_RUSTFLAGS
+        "CARGO_TARGET_DIR=${KDROP_CARGO_TARGET_DIR}"
+        "${CARGO_EXECUTABLE}" build --locked --release
+        --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/backend/kdrop-backend/Cargo.toml"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${KDROP_HELPER_CARGO_OUTPUT}" "${KDROP_HELPER_OUTPUT}"
+    DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/backend/kdrop-backend/Cargo.toml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/backend/kdrop-backend/Cargo.lock"
+        ${KDROP_BACKEND_SOURCES}
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/backend/kdrop-backend"
+    VERBATIM
+)
+add_custom_target(kdrop-backend-helper ALL DEPENDS "${KDROP_HELPER_OUTPUT}")
+
+qt_add_executable(kdrop
+    src/main.cpp
+    src/backend.cpp src/backend.h
+    src/backend/owlycontroller.cpp src/backend/owlycontroller.h
+    src/platform/systemtray.cpp src/platform/systemtray.h
+    src/platform/notifications.cpp src/platform/notifications.h
+    src/platform/singleinstance.cpp src/platform/singleinstance.h
+)
 qt_add_qml_module(kdrop
     URI com.github.EmkaczLabs.KDrop
     VERSION 1.0
@@ -25,18 +60,60 @@ qt_add_qml_module(kdrop
 )
 
 target_link_libraries(kdrop PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2
-    KF6::Kirigami
+    Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Widgets
+    KF6::Kirigami KF6::Notifications KF6::StatusNotifierItem
+)
+add_dependencies(kdrop kdrop-backend-helper)
+target_compile_definitions(kdrop PRIVATE
+    KDROP_BACKEND_INSTALL_PATH="${KDE_INSTALL_FULL_LIBEXECDIR}/kdrop-backend"
 )
 
 install(TARGETS kdrop ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+install(PROGRAMS "${KDROP_HELPER_OUTPUT}" DESTINATION "${KDE_INSTALL_LIBEXECDIR}")
 install(FILES data/com.github.EmkaczLabs.KDrop.desktop DESTINATION ${KDE_INSTALL_APPDIR})
 install(FILES data/kdrop.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)
+install(FILES data/desktop/kdrop-send.desktop
+    DESTINATION "${KDE_INSTALL_DATADIR}/kio/servicemenus")
 
 include(CTest)
 if(BUILD_TESTING)
     find_package(Qt6 6.6 REQUIRED COMPONENTS Test)
     qt_add_executable(backend-test tests/backend_test.cpp src/backend.cpp src/backend.h)
     target_link_libraries(backend-test PRIVATE Qt6::Core Qt6::Test)
+    target_compile_definitions(backend-test PRIVATE
+        KDROP_BACKEND_INSTALL_PATH="${KDE_INSTALL_FULL_LIBEXECDIR}/kdrop-backend"
+    )
     add_test(NAME backend-test COMMAND backend-test)
+
+    qt_add_executable(platform-ipc-test
+        tests/platform/singleinstance_test.cpp
+        src/platform/singleinstance.cpp src/platform/singleinstance.h
+    )
+    target_link_libraries(platform-ipc-test PRIVATE Qt6::Core Qt6::Network Qt6::Widgets Qt6::Test)
+    add_test(NAME platform-ipc-test COMMAND platform-ipc-test)
+
+    qt_add_executable(notification-sanitizer-test
+        tests/qa/notifications_sanitizer_test.cpp
+        src/platform/notifications.cpp src/platform/notifications.h
+    )
+    target_link_libraries(notification-sanitizer-test PRIVATE Qt6::Core Qt6::Test KF6::Notifications)
+    add_test(NAME notification-sanitizer-test COMMAND notification-sanitizer-test)
+
+    qt_add_executable(owly-controller-test
+        tests/backend/owlycontroller_test.cpp
+        src/backend/owlycontroller.cpp src/backend/owlycontroller.h
+    )
+    target_link_libraries(owly-controller-test PRIVATE Qt6::Core Qt6::Test)
+    target_compile_definitions(owly-controller-test PRIVATE
+        KDROP_BACKEND_INSTALL_PATH="${KDE_INSTALL_FULL_LIBEXECDIR}/kdrop-backend"
+    )
+    add_test(NAME owly-controller-test COMMAND owly-controller-test)
+
+    add_test(NAME rust-backend-test
+        COMMAND "${CMAKE_COMMAND}" -E env --unset=CFLAGS --unset=CXXFLAGS --unset=LDFLAGS
+            --unset=RUSTFLAGS --unset=CARGO_ENCODED_RUSTFLAGS
+            "CARGO_TARGET_DIR=${KDROP_CARGO_TARGET_DIR}"
+            "${CARGO_EXECUTABLE}" test --locked
+            --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/backend/kdrop-backend/Cargo.toml"
+    )
 endif()

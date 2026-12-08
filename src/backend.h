@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QProcess>
+#include <QTimer>
 #include <QVariantMap>
 
 class Backend final : public QObject
@@ -22,6 +23,7 @@ public:
 
     Q_INVOKABLE void requestDiagnostics();
     static QVariantMap parseDiagnostics(const QByteArray &json, bool *ok = nullptr);
+    static bool hasUsableDiagnosticReport(QProcess::ExitStatus status, int exitCode, const QByteArray &output);
 
 Q_SIGNALS:
     void busyChanged();
@@ -33,8 +35,10 @@ private:
     void setError(const QString &error);
 
     QProcess m_process;
+    QTimer m_timeoutTimer;
     QVariantMap m_diagnostics;
     QString m_error;
     bool m_busy = false;
     bool m_mock = false;
+    bool m_timedOut = false;
 };

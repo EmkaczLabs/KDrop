@@ -1,0 +1,27 @@
+name: Security analysis
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '21 5 * * 1'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+jobs:
+  codeql:
+    name: CodeQL C++ analysis
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: pacman -Syu --noconfirm --needed archlinux-keyring base-devel cmake extra-cmake-modules rust qt6-base qt6-declarative kirigami kstatusnotifieritem knotifications
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: cpp
+          queries: security-extended
+      - uses: github/codeql-action/autobuild@v4
+      - uses: github/codeql-action/analyze@v4

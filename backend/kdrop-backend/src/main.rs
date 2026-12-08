@@ -1,0 +1,934 @@
+use std::collections::HashMap;
+use std::future::Future;
+use std::net::{Ipv6Addr, SocketAddrV6};
+use std::path::PathBuf;
+use std::time::Duration;
+
+use owly_airdrop::driver::mdns::{Browse, Mdns, Registration};
+use owly_airdrop::driver::receiver::{Options as ReceiverOptions, Receiver, ReceiverEvent};
+use owly_airdrop::driver::sender::{Event as SendEvent, Payload, Sender};
+use owly_airdrop::driver::tls::Identity;
+use owly_airdrop::proto::mdns::{BrowseEvent, Burst, Found, SUPPORTS_DVZIP, Service};
+use owly_airdrop::proto::messages::Offer;
+use owlyd::api::{self, LinkInfo, RadioProxy};
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
+use tokio::time::timeout;
+use uuid::Uuid;
+
+const RECEIVER_PORT: u16 = 8771;
+const AIRDROP_FLAGS: u32 = 0x089;
+const MAX_COMMAND_BYTES: usize = 1 << 20;
+const MAX_BROWSE_SECONDS: u64 = 120;
+const IPC_PROTOCOL_VERSION: u32 = 1;
+const OWLY_API_VERSION: &str = "0.5.0";
+
+#[derive(Debug)]
+enum Event {
+    Json(Value),
+    Receiver(Box<ReceiverEvent>),
+    Browse(BrowseEvent),
+    SenderProgress {
+        transfer_id: String,
+        event: SendEvent,
+    },
+    SenderDone {
+        transfer_id: String,
+        result: Result<owly_airdrop::proto::sender::Outcome, String>,
+    },
+}
+
+struct App {
+    event_tx: mpsc::UnboundedSender<Event>,
+    radio: Option<RadioProxy<'static>>,
+    _connection: Option<zbus::Connection>,
+    lease: Option<u64>,
+    link: Option<LinkInfo>,
+    service_id: String,
+    destination: PathBuf,
+    confirmed_radio_impact: bool,
+    registration: Option<Registration>,
+    server_task: Option<JoinHandle<()>>,
+    receiver_events_task: Option<JoinHandle<()>>,
+    pending: HashMap<u64, owly_airdrop::driver::receiver::Request>,
+    peers: HashMap<String, Found>,
+    browse_task: Option<JoinHandle<()>>,
+    outgoing: HashMap<String, JoinHandle<()>>,
+}
+
+impl App {
+    fn new(event_tx: mpsc::UnboundedSender<Event>) -> Self {
+        Self {
+            event_tx,
+            radio: None,
+            _connection: None,
+            lease: None,
+            link: None,
+            service_id: format!("KDrop-{}", Uuid::new_v4().simple()),
+            destination: default_destination(),
+            confirmed_radio_impact: false,
+            registration: None,
+            server_task: None,
+            receiver_events_task: None,
+            pending: HashMap::new(),
+            peers: HashMap::new(),
+            browse_task: None,
+            outgoing: HashMap::new(),
+        }
+    }
+
+    async fn command(&mut self, input: Value) -> Value {
+        let request_id = input.get("request_id").cloned().unwrap_or(Value::Null);
+        let Some(command) = input.get("command").and_then(Value::as_str) else {
+            return error_response(request_id, "command must be a string");
+        };
+        let result = match command {
+            "status" => Ok(json!({
+                "event": "status",
+                "radio_owned": self.lease.is_some(),
+                "interface": self.link.as_ref().map(|link| link.interface.clone()),
+                "destination": self.destination,
+                "receiver_active": self.server_task.is_some(),
+                "discovering": self.browse_task.is_some(),
+                "pending_offers": self.pending.len(),
+            })),
+            "probe" => self.probe().await,
+            "start" => {
+                self.confirmed_radio_impact = input
+                    .get("confirm_exclusive")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                let requested = input
+                    .get("destination")
+                    .and_then(Value::as_str)
+                    .map(PathBuf::from);
+                if let Some(path) = requested {
+                    if !path.is_absolute() {
+                        Err("destination must be an absolute path".to_string())
+                    } else {
+                        self.destination = path;
+                        self.start().await
+                    }
+                } else {
+                    self.start().await
+                }
+            }
+            "stop" => self.stop().await.map(|()| json!({"event": "stopped"})),
+            "discover" => {
+                let duration = input
+                    .get("duration_seconds")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(15);
+                if duration == 0 || duration > MAX_BROWSE_SECONDS {
+                    Err(format!(
+                        "duration_seconds must be between 1 and {MAX_BROWSE_SECONDS}"
+                    ))
+                } else {
+                    self.discover(duration).await
+                }
+            }
+            "accept" | "decline" => {
+                let Some(id) = input.get("transfer_id").and_then(parse_u64) else {
+                    return error_response(request_id, "transfer_id must be an incoming offer ID");
+                };
+                match self.pending.remove(&id) {
+                    Some(request) if command == "accept" => {
+                        request.accept();
+                        Ok(
+                            json!({"event": "transfer.response", "transfer_id": transfer_id_string(id), "accepted": true}),
+                        )
+                    }
+                    Some(request) => {
+                        request.decline();
+                        Ok(
+                            json!({"event": "transfer.response", "transfer_id": transfer_id_string(id), "accepted": false}),
+                        )
+                    }
+                    None => Err("incoming offer is no longer pending".to_string()),
+                }
+            }
+            "send" => self.send(&input).await,
+            "cancel" => {
+                let Some(id) = input.get("transfer_id").and_then(Value::as_str) else {
+                    return error_response(request_id, "transfer_id must be a string");
+                };
+                match self.outgoing.remove(id) {
+                    Some(task) => {
+                        task.abort();
+                        Ok(
+                            json!({"event": "transfer.cancelled", "transfer_id": id, "phase": "outgoing"}),
+                        )
+                    }
+                    None => Err("outgoing transfer is not running".to_string()),
+                }
+            }
+            _ => Err(format!("unsupported command: {command}")),
+        };
+        match result {
+            Ok(mut value) => {
+                if let Some(object) = value.as_object_mut()
+                    && !request_id.is_null()
+                {
+                    object.insert("request_id".to_string(), request_id);
+                }
+                value
+            }
+            Err(message) => error_response(request_id, &message),
+        }
+    }
+
+    async fn start(&mut self) -> Result<Value, String> {
+        if self.lease.is_some() {
+            return Err("KDrop already owns an Owly radio lease".into());
+        }
+        if !self.destination.is_absolute() {
+            return Err("destination must be an absolute path".into());
+        }
+        let connection = api::connect(None)
+            .await
+            .map_err(|e| format!("cannot connect to owlyd on the system bus: {e}"))?;
+        let radio = api::radio(&connection)
+            .await
+            .map_err(|e| format!("cannot create owlyd radio proxy: {e}"))?;
+        let report_text = radio
+            .probe()
+            .await
+            .map_err(|e| format!("Owly hardware probe failed before radio startup: {e}"))?;
+        let report: Value = serde_json::from_str(&report_text)
+            .map_err(|_| "Owly returned invalid JSON from Probe".to_string())?;
+        let mode = report
+            .get("mode")
+            .and_then(Value::as_str)
+            .unwrap_or("unknown");
+        if mode != "shared" && !self.confirmed_radio_impact {
+            return Ok(json!({
+                "event": "radio.confirmation_required",
+                "mode": mode,
+                "message": format!("Owly reports {mode} mode. Confirm that KDrop may take a radio lease and affect Wi-Fi before continuing."),
+                "issues": report.get("issues").cloned().unwrap_or(Value::Array(Vec::new())),
+                "radio_acquired": false,
+            }));
+        }
+        // Acquire is deliberately explicit: this can take exclusive control of Wi-Fi.
+        // Owly refuses a second owner; KDrop never kills or adopts another lease.
+        let (lease, link_data) = radio
+            .acquire(0)
+            .await
+            .map_err(|e| format!("Owly did not grant a radio lease: {e}"))?;
+        // Keep every fallible setup step after acquire in this result. Any
+        // failure reaches one cleanup path that releases only this lease.
+        let setup = async {
+            let link = LinkInfo::from_dict(&link_data)
+                .ok_or_else(|| "Owly returned an invalid leased link".to_string())?;
+            let ip: Ipv6Addr = link
+                .address
+                .parse()
+                .map_err(|_| "Owly returned an invalid link-local IPv6 address".to_string())?;
+            let addr = SocketAddrV6::new(ip, RECEIVER_PORT, 0, link.index);
+            let identity_dir = data_directory()?.join("identity");
+            ensure_private_directory(&identity_dir).map_err(|e| {
+                format!("cannot prepare the private AirDrop identity directory: {e}")
+            })?;
+            let identity = Identity::load_or_generate(&identity_dir)
+                .map_err(|e| format!("cannot load AirDrop identity: {e}"))?;
+            let config = owly_airdrop::proto::receiver::Config::new(computer_name());
+            let options = ReceiverOptions::new(config, self.destination.clone());
+            let (receiver, receiver_events) = Receiver::bind(addr, &identity, options)
+                .await
+                .map_err(|e| format!("cannot bind AirDrop receiver on the Owly link: {e}"))?;
+            let burst = link.announce.map(|announcement| Burst {
+                count: announcement.count,
+                interval: announcement.interval,
+                pause: announcement.pause,
+            });
+            let mdns = Mdns::new(link.index).with_burst(burst);
+            let service = Service {
+                instance: self.service_id.clone(),
+                host: mdns_host_name(),
+                port: RECEIVER_PORT,
+                addr: ip,
+                flags: AIRDROP_FLAGS,
+            };
+            let registration = mdns
+                .register(service)
+                .await
+                .map_err(|error| format!("cannot announce KDrop over mDNS: {error}"))?;
+            Ok((link, receiver, receiver_events, registration))
+        }
+        .await;
+        let (link, receiver, mut receiver_events, registration) =
+            release_lease_on_setup_error(setup, || async {
+                radio.release(lease).await.map_err(|error| {
+                    format!("failed to release KDrop's Owly lease {lease}: {error}")
+                })
+            })
+            .await?;
+        let event_tx = self.event_tx.clone();
+        let events_task = tokio::spawn(async move {
+            while let Some(event) = receiver_events.recv().await {
+                if event_tx.send(Event::Receiver(Box::new(event))).is_err() {
+                    break;
+                }
+            }
+        });
+        let server_task = tokio::spawn(receiver.run());
+        self.radio = Some(radio);
+        self._connection = Some(connection);
+        self.lease = Some(lease);
+        self.link = Some(link.clone());
+        self.registration = Some(registration);
+        self.receiver_events_task = Some(events_task);
+        self.server_task = Some(server_task);
+        Ok(json!({
+            "event": "radio.started",
+            "radio_owned": true,
+            "interface": link.interface,
+            "mode": mode,
+            "issues": report.get("issues").cloned().unwrap_or(Value::Array(Vec::new())),
+            "receiver_active": true,
+            "destination": self.destination,
+            "receive_progress": false,
+        }))
+    }
+
+    async fn probe(&self) -> Result<Value, String> {
+        let connection = api::connect(None)
+            .await
+            .map_err(|e| format!("cannot connect to owlyd on the system bus: {e}"))?;
+        let radio = api::radio(&connection)
+            .await
+            .map_err(|e| format!("cannot create owlyd radio proxy: {e}"))?;
+        let report = radio
+            .probe()
+            .await
+            .map_err(|e| format!("Owly hardware probe failed: {e}"))?;
+        let value: Value = serde_json::from_str(&report)
+            .map_err(|_| "Owly returned invalid JSON from Probe".to_string())?;
+        Ok(json!({"event": "radio.diagnostics", "report": value}))
+    }
+
+    async fn stop(&mut self) -> Result<(), String> {
+        self.stop_discovery();
+        self.registration.take(); // Dropping the registration sends a DNS-SD goodbye.
+        self.pending.clear(); // Dropping unresolved request handles declines them.
+        if let Some(task) = self.receiver_events_task.take() {
+            task.abort(); // Closes Owly's event receiver; its accept loop then exits.
+        }
+        if let Some(mut task) = self.server_task.take()
+            && timeout(Duration::from_secs(2), &mut task).await.is_err()
+        {
+            task.abort();
+        }
+        self.peers.clear();
+        for (transfer_id, task) in self.outgoing.drain() {
+            task.abort();
+            let _ = self.event_tx.send(Event::Json(json!({"event": "transfer.cancelled", "transfer_id": transfer_id, "phase": "outgoing"})));
+        }
+        let Some(lease) = self.lease.take() else {
+            self.radio = None;
+            self._connection = None;
+            self.link = None;
+            return Ok(());
+        };
+        let result = if let Some(radio) = self.radio.take() {
+            radio
+                .release(lease)
+                .await
+                .map_err(|e| format!("failed to release KDrop's Owly lease {lease}: {e}"))
+        } else {
+            Err("KDrop lost its radio proxy before releasing its lease".to_string())
+        };
+        self._connection = None;
+        self.link = None;
+        result
+    }
+
+    async fn discover(&mut self, seconds: u64) -> Result<Value, String> {
+        if self.lease.is_none() {
+            return Err("start KDrop first to acquire an Owly radio lease".into());
+        }
+        self.stop_discovery();
+        let link = self.link.as_ref().ok_or("leased link is unavailable")?;
+        let mut browse: Browse = Mdns::new(link.index)
+            .browse()
+            .await
+            .map_err(|e| format!("cannot browse AirDrop services: {e}"))?;
+        let event_tx = self.event_tx.clone();
+        let task = tokio::spawn(async move {
+            let deadline = tokio::time::sleep(Duration::from_secs(seconds));
+            tokio::pin!(deadline);
+            loop {
+                tokio::select! {
+                    _ = &mut deadline => break,
+                    event = browse.events.recv() => match event {
+                        Some(event) => { if event_tx.send(Event::Browse(event)).is_err() { break; } }
+                        None => break,
+                    }
+                }
+            }
+            let _ = event_tx.send(Event::Json(json!({"event": "discovery.finished"})));
+        });
+        self.browse_task = Some(task);
+        Ok(
+            json!({"event": "discovery.started", "duration_seconds": seconds, "source": "AirDrop mDNS"}),
+        )
+    }
+
+    async fn send(&mut self, input: &Value) -> Result<Value, String> {
+        if self.lease.is_none() {
+            return Err("start KDrop first to acquire an Owly radio lease".into());
+        }
+        let peer_id = input
+            .get("peer_id")
+            .and_then(Value::as_str)
+            .ok_or("peer_id must identify a discovered AirDrop receiver")?;
+        let peer = self
+            .peers
+            .get(peer_id)
+            .ok_or("the selected receiver is no longer available")?
+            .clone();
+        let paths = selected_files(input.get("files"))?;
+        let transfer_id = Uuid::new_v4().to_string();
+        let Some(link) = self.link.as_ref() else {
+            return Err("leased link is unavailable".into());
+        };
+        let receiver_addr = SocketAddrV6::new(peer.addr, peer.port, 0, link.index);
+        let sender_name = computer_name();
+        let sender_id = self.service_id.clone();
+        let (progress_tx, mut progress_rx) = mpsc::unbounded_channel();
+        let event_tx = self.event_tx.clone();
+        let transfer_id_for_task = transfer_id.clone();
+        let task = tokio::spawn(async move {
+            let config = owly_airdrop::proto::sender::Config::new(sender_name, sender_id);
+            let result = match Sender::new(config) {
+                Ok(sender) => {
+                    let payload = Payload::Files(paths);
+                    let send = sender.send(receiver_addr, &payload, peer.flags, Some(progress_tx));
+                    tokio::pin!(send);
+                    loop {
+                        tokio::select! {
+                            result = &mut send => {
+                                let result = result.map_err(|error| error.to_string());
+                                let _ = event_tx.send(Event::SenderDone { transfer_id: transfer_id_for_task.clone(), result });
+                                return;
+                            }
+                            event = progress_rx.recv() => if let Some(event) = event {
+                                let _ = event_tx.send(Event::SenderProgress { transfer_id: transfer_id_for_task.clone(), event });
+                            }
+                        }
+                    }
+                }
+                Err(error) => Err(error.to_string()),
+            };
+            let _ = event_tx.send(Event::SenderDone {
+                transfer_id: transfer_id_for_task,
+                result,
+            });
+        });
+        self.outgoing.insert(transfer_id.clone(), task);
+        Ok(
+            json!({"event": "transfer.started", "transfer_id": transfer_id, "peer_id": peer_id, "progress_unit": "compressed_archive_bytes", "cancellation_supported": true}),
+        )
+    }
+
+    fn stop_discovery(&mut self) {
+        if let Some(task) = self.browse_task.take() {
+            task.abort(); // Dropping browse withdraws the query socket.
+        }
+    }
+
+    fn handle_background_event(&mut self, event: Event) -> Option<Value> {
+        match event {
+            Event::Json(value) => Some(value),
+            Event::Browse(BrowseEvent::Found(found)) => {
+                let id = found.instance.clone();
+                self.peers.insert(id.clone(), found.clone());
+                Some(json!({
+                    "event": "device.found",
+                    "peer_id": id,
+                    "name": found.instance,
+                    "host": found.host,
+                    "port": found.port,
+                    "signal_strength_dbm": null,
+                "capabilities": {"airdrop": true, "supports_dvzip": found.flags & SUPPORTS_DVZIP != 0},
+                }))
+            }
+            Event::Browse(BrowseEvent::Lost(id)) => {
+                self.peers.remove(&id);
+                Some(json!({"event": "device.lost", "peer_id": id}))
+            }
+            Event::Receiver(event) => self.handle_receiver_event(*event),
+            Event::SenderProgress { transfer_id, event } => match event {
+                SendEvent::Accepted => {
+                    Some(json!({"event": "transfer.accepted", "transfer_id": transfer_id}))
+                }
+                SendEvent::Progress(progress) => Some(json!({
+                    "event": "transfer.progress",
+                    "transfer_id": transfer_id,
+                    "sent": progress.sent,
+                    "total": progress.total,
+                    "unit": "compressed_archive_bytes",
+                })),
+            },
+            Event::SenderDone {
+                transfer_id,
+                result,
+            } => {
+                self.outgoing.remove(&transfer_id);
+                match result {
+                    Ok(owly_airdrop::proto::sender::Outcome::Delivered) => {
+                        Some(json!({"event": "transfer.completed", "transfer_id": transfer_id}))
+                    }
+                    Ok(owly_airdrop::proto::sender::Outcome::Declined) => Some(
+                        json!({"event": "transfer.declined_or_timed_out", "transfer_id": transfer_id}),
+                    ),
+                    Ok(owly_airdrop::proto::sender::Outcome::Failed(reason)) => Some(
+                        json!({"event": "transfer.failed", "transfer_id": transfer_id, "reason": reason}),
+                    ),
+                    Err(reason) => Some(
+                        json!({"event": "transfer.failed", "transfer_id": transfer_id, "reason": reason}),
+                    ),
+                }
+            }
+        }
+    }
+
+    fn handle_receiver_event(&mut self, event: ReceiverEvent) -> Option<Value> {
+        match event {
+            ReceiverEvent::Discovered { peer: _, request } => Some(json!({
+                "event": "sender.discovered",
+                "name": request.sender_computer_name,
+                "model": request.sender_model_name,
+            })),
+            ReceiverEvent::Request(request) => {
+                let id = request.id;
+                let (files, urls) = describe_offer(&request.ask.offer);
+                self.pending.insert(id, request);
+                Some(json!({
+                    "event": "transfer.incoming",
+                    "transfer_id": transfer_id_string(id),
+                    "sender": {
+                        "name": self.pending.get(&id).map(|r| r.ask.sender_computer_name.clone()),
+                        "model": self.pending.get(&id).map(|r| r.ask.sender_model_name.clone()),
+                    },
+                    "files": files,
+                    "urls": urls,
+                    "authorization_timeout_seconds": 15,
+                    "acceptance_required": true,
+                }))
+            }
+            ReceiverEvent::Withdrawn { id } => {
+                self.pending.remove(&id);
+                Some(json!({"event": "transfer.withdrawn", "transfer_id": transfer_id_string(id)}))
+            }
+            ReceiverEvent::Urls { id, urls } => Some(
+                json!({"event": "transfer.completed", "transfer_id": transfer_id_string(id), "urls": urls, "files": [], "automatically_opened": false}),
+            ),
+            ReceiverEvent::Received { id, paths } => Some(json!({
+                "event": "transfer.completed",
+                "transfer_id": transfer_id_string(id),
+                "files": paths.iter().map(|path| path.to_string_lossy().to_string()).collect::<Vec<_>>(),
+                "progress_available": false,
+            })),
+            ReceiverEvent::Failed { id, reason } => Some(
+                json!({"event": "transfer.failed", "transfer_id": transfer_id_string(id), "reason": reason}),
+            ),
+        }
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let (event_tx, mut event_rx) = mpsc::unbounded_channel();
+    let mut app = App::new(event_tx);
+    let stdin = tokio::io::stdin();
+    let mut lines = BufReader::new(stdin).lines();
+    let mut stdout = tokio::io::stdout();
+    let ready = json!({
+        "event": "backend.ready",
+        "protocol_version": IPC_PROTOCOL_VERSION,
+        "backend_version": env!("CARGO_PKG_VERSION"),
+        "owly_version": OWLY_API_VERSION,
+        "radio_owned": false,
+    });
+    if write_json_line(&mut stdout, &ready).await.is_err() {
+        return;
+    }
+    loop {
+        tokio::select! {
+            line = lines.next_line() => match line {
+                Ok(Some(line)) => {
+                    if line.len() > MAX_COMMAND_BYTES {
+                        if write_json_line(&mut stdout, &error_response(Value::Null, "command exceeds the 1 MiB input limit")).await.is_err() { break; }
+                        continue;
+                    }
+                    let input: Value = match parse_input_line(&line) {
+                        Ok(value) => value,
+                        Err(message) => {
+                            if write_json_line(&mut stdout, &error_response(Value::Null, message)).await.is_err() { break; }
+                            continue;
+                        }
+                    };
+                    let response = app.command(input).await;
+                    if write_json_line(&mut stdout, &response).await.is_err() { break; }
+                }
+                Ok(None) | Err(_) => break,
+            },
+            event = event_rx.recv() => match event {
+                Some(event) => {
+                    if let Some(value) = app.handle_background_event(event)
+                        && write_json_line(&mut stdout, &value).await.is_err() { break; }
+                }
+                None => break,
+            },
+        }
+    }
+    let _ = app.stop().await;
+}
+
+fn parse_u64(value: &Value) -> Option<u64> {
+    value.as_u64().or_else(|| value.as_str()?.parse().ok())
+}
+
+fn error_response(request_id: Value, message: &str) -> Value {
+    json!({"event": "error", "request_id": request_id, "message": message})
+}
+
+fn parse_input_line(line: &str) -> Result<Value, &'static str> {
+    let value: Value = serde_json::from_str(line).map_err(|_| "input must be valid JSON")?;
+    if !value.is_object() {
+        return Err("each input line must be a JSON object");
+    }
+    Ok(value)
+}
+
+fn selected_files(value: Option<&Value>) -> Result<Vec<PathBuf>, String> {
+    let files = value
+        .and_then(Value::as_array)
+        .ok_or("files must be an array of absolute paths")?;
+    if files.is_empty() {
+        return Err("select at least one file".into());
+    }
+    let mut paths = Vec::with_capacity(files.len());
+    for value in files {
+        let raw = value.as_str().ok_or("each file path must be a string")?;
+        let path = PathBuf::from(raw);
+        if !path.is_absolute() {
+            return Err("file paths must be absolute".into());
+        }
+        let metadata = std::fs::symlink_metadata(&path)
+            .map_err(|e| format!("cannot read selected path: {e}"))?;
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            return Err(
+                "selected paths must be regular files; directories, symlinks, and special files are not supported"
+                    .into(),
+            );
+        }
+        paths.push(path);
+    }
+    Ok(paths)
+}
+
+async fn write_json_line<W: AsyncWriteExt + Unpin>(
+    writer: &mut W,
+    value: &Value,
+) -> std::io::Result<()> {
+    let mut bytes = serde_json::to_vec(value).map_err(std::io::Error::other)?;
+    bytes.push(b'\n');
+    writer.write_all(&bytes).await?;
+    writer.flush().await
+}
+
+fn describe_offer(offer: &Offer) -> (Vec<Value>, Vec<String>) {
+    match offer {
+        Offer::Files(files) => (
+            files
+                .iter()
+                .map(|file| {
+                    json!({
+                        "name": file.name,
+                        "size": file.size,
+                        "directory": file.is_directory,
+                        "type": file.file_type,
+                    })
+                })
+                .collect(),
+            Vec::new(),
+        ),
+        Offer::Urls(urls) => (Vec::new(), urls.clone()),
+    }
+}
+
+fn default_destination() -> PathBuf {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default()
+        .join("Downloads")
+        .join("AirDrop")
+}
+
+fn data_directory() -> Result<PathBuf, String> {
+    let path = match std::env::var_os("XDG_DATA_HOME").map(PathBuf::from) {
+        Some(path) if path.is_absolute() => path,
+        _ => std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+            .ok_or_else(|| "HOME or absolute XDG_DATA_HOME is required".to_string())?
+            .join(".local/share"),
+    };
+    Ok(path.join("kdrop"))
+}
+
+async fn release_lease_on_setup_error<T, Release, ReleaseFuture>(
+    setup: Result<T, String>,
+    release: Release,
+) -> Result<T, String>
+where
+    Release: FnOnce() -> ReleaseFuture,
+    ReleaseFuture: Future<Output = Result<(), String>>,
+{
+    match setup {
+        Ok(value) => Ok(value),
+        Err(setup_error) => match release().await {
+            Ok(()) => Err(setup_error),
+            Err(release_error) => Err(format!(
+                "{setup_error}; additionally failed to release the acquired Owly lease: {release_error}"
+            )),
+        },
+    }
+}
+
+fn ensure_private_directory(path: &std::path::Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use nix::fcntl::{OFlag, open};
+        use nix::sys::stat::{Mode, fchmod};
+        use nix::unistd::Uid;
+        use std::fs::File;
+        use std::os::unix::fs::MetadataExt;
+
+        match std::fs::symlink_metadata(path) {
+            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "identity location must be a real directory, not a symlink",
+                ));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                use std::os::unix::fs::DirBuilderExt;
+                let mut builder = std::fs::DirBuilder::new();
+                builder.recursive(true).mode(0o700).create(path)?;
+            }
+            Err(error) => return Err(error),
+        }
+
+        // Open the directory without following a symlink, then inspect and
+        // tighten permissions through that handle to avoid a path swap race.
+        let directory = open(
+            path,
+            OFlag::O_RDONLY | OFlag::O_DIRECTORY | OFlag::O_NOFOLLOW | OFlag::O_CLOEXEC,
+            Mode::empty(),
+        )
+        .map(File::from)
+        .map_err(std::io::Error::from)?;
+        let metadata = directory.metadata()?;
+        if !metadata.is_dir() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "identity location must be a directory",
+            ));
+        }
+        if metadata.uid() != Uid::effective().as_raw() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "identity directory must be owned by the current user",
+            ));
+        }
+        if metadata.mode() & 0o7777 != 0o700 {
+            fchmod(&directory, Mode::from_bits_truncate(0o700)).map_err(std::io::Error::from)?;
+        }
+        return Ok(());
+    }
+    #[cfg(not(unix))]
+    {
+        match std::fs::symlink_metadata(path) {
+            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "identity location must be a real directory, not a symlink",
+                ));
+            }
+            Ok(_) => return Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+        std::fs::create_dir_all(path)
+    }
+}
+
+fn transfer_id_string(id: u64) -> String {
+    id.to_string()
+}
+
+fn computer_name() -> String {
+    std::env::var("KDROP_DEVICE_NAME")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "KDrop Linux".to_string())
+}
+
+fn mdns_host_name() -> String {
+    let source = std::env::var("HOSTNAME").unwrap_or_else(|_| "kdrop".to_string());
+    let sanitized = source
+        .chars()
+        .filter(|ch| ch.is_ascii_alphanumeric() || *ch == '-')
+        .collect::<String>();
+    let sanitized = sanitized
+        .trim_matches('-')
+        .chars()
+        .take(63)
+        .collect::<String>();
+    if sanitized.is_empty() {
+        "kdrop".into()
+    } else {
+        sanitized
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_numeric_or_string_transfer_ids() {
+        assert_eq!(parse_u64(&json!(42)), Some(42));
+        assert_eq!(parse_u64(&json!("42")), Some(42));
+        assert_eq!(parse_u64(&json!("../42")), None);
+        assert_eq!(parse_u64(&Value::Null), None);
+    }
+
+    #[test]
+    fn serializes_large_transfer_ids_as_exact_decimal_strings() {
+        let value = json!({"transfer_id": transfer_id_string(u64::MAX)});
+        assert_eq!(value["transfer_id"].as_str(), Some("18446744073709551615"));
+        assert_eq!(parse_u64(&value["transfer_id"]), Some(u64::MAX));
+    }
+
+    #[tokio::test]
+    async fn setup_failure_attempts_to_release_the_acquired_lease() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let released = AtomicBool::new(false);
+        let result: Result<(), String> =
+            release_lease_on_setup_error(Err("receiver bind failed".to_string()), || async {
+                released.store(true, Ordering::SeqCst);
+                Ok(())
+            })
+            .await;
+
+        assert_eq!(result, Err("receiver bind failed".to_string()));
+        assert!(released.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn setup_failure_reports_if_lease_release_also_fails() {
+        let result: Result<(), String> =
+            release_lease_on_setup_error(Err("identity load failed".to_string()), || async {
+                Err("D-Bus release failed".to_string())
+            })
+            .await;
+
+        assert_eq!(
+            result.unwrap_err(),
+            "identity load failed; additionally failed to release the acquired Owly lease: D-Bus release failed"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn tightens_same_owner_identity_directory_to_private_mode() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+        let temporary = tempfile::tempdir().unwrap();
+        let identity = temporary.path().join("identity");
+        std::fs::create_dir(&identity).unwrap();
+        std::fs::set_permissions(&identity, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        ensure_private_directory(&identity).unwrap();
+
+        let metadata = std::fs::symlink_metadata(&identity).unwrap();
+        assert_eq!(metadata.mode() & 0o7777, 0o700);
+        assert_eq!(metadata.uid(), nix::unistd::Uid::effective().as_raw());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_symlink_as_identity_directory() {
+        let temporary = tempfile::tempdir().unwrap();
+        let target = temporary.path().join("target");
+        let identity = temporary.path().join("identity");
+        std::fs::create_dir(&target).unwrap();
+        std::os::unix::fs::symlink(&target, &identity).unwrap();
+
+        assert!(ensure_private_directory(&identity).is_err());
+    }
+
+    #[test]
+    fn accepts_json_objects_and_rejects_malformed_or_scalar_input() {
+        assert!(parse_input_line(r#"{"command":"status"}"#).is_ok());
+        assert_eq!(
+            parse_input_line("[]").unwrap_err(),
+            "each input line must be a JSON object"
+        );
+        assert_eq!(
+            parse_input_line("not-json").unwrap_err(),
+            "input must be valid JSON"
+        );
+    }
+
+    #[test]
+    fn rejects_relative_paths_and_special_input_shapes() {
+        assert!(selected_files(Some(&json!(["relative.txt"]))).is_err());
+        assert!(selected_files(Some(&json!([]))).is_err());
+        assert!(selected_files(Some(&json!("/tmp/file"))).is_err());
+    }
+
+    #[test]
+    fn accepts_unicode_regular_file_and_rejects_symlink() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("фото.jpg");
+        std::fs::write(&file, b"image bytes").unwrap();
+        let selected = selected_files(Some(&json!([file.to_string_lossy()]))).unwrap();
+        assert_eq!(selected, vec![file.clone()]);
+
+        #[cfg(unix)]
+        {
+            let link = directory.path().join("alias.jpg");
+            std::os::unix::fs::symlink(&file, &link).unwrap();
+            assert!(selected_files(Some(&json!([link.to_string_lossy()]))).is_err());
+        }
+    }
+
+    #[test]
+    fn rejects_directories_until_recursive_send_is_path_race_safe() {
+        let directory = tempfile::tempdir().unwrap();
+        let folder = directory.path().join("Folder");
+        std::fs::create_dir(&folder).unwrap();
+
+        let error = selected_files(Some(&json!([folder.to_string_lossy()]))).unwrap_err();
+        assert!(error.contains("directories"));
+    }
+
+    #[test]
+    fn reports_truthful_received_offer_shape() {
+        let offer = Offer::Urls(vec!["https://example.test/".into()]);
+        let (files, urls) = describe_offer(&offer);
+        assert!(files.is_empty());
+        assert_eq!(urls, vec!["https://example.test/"]);
+    }
+}

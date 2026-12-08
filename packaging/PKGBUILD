@@ -1,0 +1,37 @@
+# Maintainer: EmkaczLabs
+pkgname=kdrop-git
+pkgver=0.1.0.r2.ge8a8459
+pkgrel=1
+pkgdesc='Native Apple AirDrop integration for KDE Plasma, powered by Owly'
+arch=('x86_64')
+url='https://github.com/EmkaczLabs/KDrop'
+license=('MIT')
+depends=('qt6-base' 'qt6-declarative' 'kirigami' 'kstatusnotifieritem' 'knotifications')
+makedepends=('git' 'cmake' 'extra-cmake-modules' 'gcc' 'rust')
+optdepends=('owly: radio daemon and hardware backend required for AirDrop sessions')
+provides=('kdrop')
+conflicts=('kdrop')
+source=("git+https://github.com/EmkaczLabs/KDrop.git#branch=main")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$srcdir/KDrop"
+  printf '0.1.0.r%s.g%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  cmake -S "$srcdir/KDrop" -B "$srcdir/KDrop/build" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DBUILD_TESTING=ON
+  cmake --build "$srcdir/KDrop/build" --parallel
+}
+
+check() {
+  ctest --test-dir "$srcdir/KDrop/build" --output-on-failure
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install "$srcdir/KDrop/build"
+  install -Dm644 "$srcdir/KDrop/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

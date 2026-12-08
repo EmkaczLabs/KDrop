@@ -1,0 +1,43 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: pacman -Syu --noconfirm --needed archlinux-keyring base-devel cmake extra-cmake-modules git github-cli rust qt6-base qt6-declarative kirigami kstatusnotifieritem knotifications
+      - name: Validate release tag
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
+            echo "Release tags must look like vMAJOR.MINOR.PATCH with an optional prerelease suffix."
+            exit 1
+          fi
+      - name: Pin package source to release tag
+        run: sed -i "s/#branch=main/#tag=$GITHUB_REF_NAME/" packaging/PKGBUILD
+      - name: Build and test Arch package
+        working-directory: packaging
+        run: |
+          useradd --create-home builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+          runuser -u builder -- makepkg --noconfirm --cleanbuild --clean --force
+      - name: Create reviewed draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          package_file=$(find packaging -maxdepth 1 -name '*.pkg.tar.zst' -print -quit)
+          test -n "$package_file"
+          checksum_file="${package_file}.sha256"
+          (cd packaging && sha256sum "$(basename "$package_file")" > "$(basename "$checksum_file")")
+          release_flags=(--draft)
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            release_flags+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" "$package_file" "$checksum_file" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            "${release_flags[@]}"

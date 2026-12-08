@@ -7,6 +7,18 @@ class BackendTest final : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void mockDiagnosticsDoNotClaimHardwareWasChecked()
+    {
+        Backend backend(true);
+        backend.requestDiagnostics();
+
+        QVERIFY(backend.mock());
+        QVERIFY(!backend.busy());
+        QCOMPARE(backend.diagnostics().value(QStringLiteral("mode")).toString(), QStringLiteral("simulated"));
+        QVERIFY(!backend.diagnostics().value(QStringLiteral("hardware")).isValid());
+        QCOMPARE(backend.diagnostics().value(QStringLiteral("issues")).toStringList().size(), 1);
+    }
+
     void parsesOwlyDiagnosticObject()
     {
         bool ok = false;
@@ -25,6 +37,15 @@ private Q_SLOTS:
         QVERIFY(!ok);
         QVERIFY(Backend::parseDiagnostics("[]", &ok).isEmpty());
         QVERIFY(!ok);
+    }
+
+    void retainsValidReportWhenOwlySignalsNotReady()
+    {
+        const QByteArray json = R"({"hardware":false,"missing":["wireless adapter"]})";
+        QVERIFY(Backend::hasUsableDiagnosticReport(QProcess::NormalExit, 0, json));
+        QVERIFY(Backend::hasUsableDiagnosticReport(QProcess::NormalExit, 1, json));
+        QVERIFY(!Backend::hasUsableDiagnosticReport(QProcess::CrashExit, 1, json));
+        QVERIFY(!Backend::hasUsableDiagnosticReport(QProcess::NormalExit, 1, "invalid"));
     }
 };
 

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=KDrop
+Comment=Start KDrop in the background
+Exec=kdrop --background
+Icon=kdrop
+Terminal=false
+NoDisplay=true
+X-KDE-autostart-phase=2

@@ -1,0 +1,24 @@
+pkgbase = kdrop-git
+	pkgdesc = Native Apple AirDrop integration for KDE Plasma, powered by Owly
+	pkgver = 0.1.0.r2.ge8a8459
+	pkgrel = 1
+	url = https://github.com/EmkaczLabs/KDrop
+	arch = x86_64
+	license = MIT
+	makedepends = git
+	makedepends = cmake
+	makedepends = extra-cmake-modules
+	makedepends = gcc
+	makedepends = rust
+	depends = qt6-base
+	depends = qt6-declarative
+	depends = kirigami
+	depends = kstatusnotifieritem
+	depends = knotifications
+	optdepends = owly: radio daemon and hardware backend required for AirDrop sessions
+	provides = kdrop
+	conflicts = kdrop
+	source = git+https://github.com/EmkaczLabs/KDrop.git#branch=main
+	sha256sums = SKIP
+
+pkgname = kdrop-git

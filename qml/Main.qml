@@ -1,69 +1,1033 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
+import QtCore as QtCore
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import QtQuick.Dialogs as QQD
 import org.kde.kirigami as Kirigami
 
 Kirigami.ApplicationWindow {
     id: root
+
     title: qsTr("KDrop")
-    width: 720
-    height: 560
+    width: 760
+    height: 640
+    minimumWidth: 420
+    minimumHeight: 480
     visible: true
 
-    pageStack.initialPage: Kirigami.Page {
-        title: qsTr("AirDrop")
+    // The C++ shell injects this one context object for the QML presentation.
+    // qmllint disable unqualified
+    readonly property var service: backend
+    readonly property var airDrop: controller
+    // qmllint enable unqualified
+    readonly property var report: service.diagnostics
+    readonly property var radioCard: report.card || ({})
+    readonly property bool hasDiagnostics: Object.keys(report).length > 0
+    readonly property bool simulationMode: typeof airDrop.mockMode !== "undefined" && Boolean(airDrop.mockMode)
+    property string selectedPeerId: ""
+    property string selectedDestination: root.airDrop.destination
+                                       || QtCore.StandardPaths.writableLocation(QtCore.StandardPaths.DownloadLocation) + "/AirDrop"
+    // Filled only by an explicit desktop open-with/forward action. Paths wait
+    // for the user to start AirDrop and choose a discovered peer.
+    property var pendingFilePaths: []
 
-        Column {
-            anchors.centerIn: parent
-            width: Math.min(parent.width - Kirigami.Units.largeSpacing * 4, Kirigami.Units.gridUnit * 36)
+    function formatFileSize(value) {
+        const bytes = Number(value)
+        if (!Number.isFinite(bytes) || bytes < 0)
+            return qsTr("Size unavailable")
+        const units = ["B", "KB", "MB", "GB", "TB"]
+        let size = bytes
+        let unit = 0
+        while (size >= 1024 && unit < units.length - 1) {
+            size /= 1024
+            ++unit
+        }
+        const digits = unit === 0 || size >= 10 ? 0 : 1
+        return qsTr("%1 %2").arg(size.toFixed(digits)).arg(units[unit])
+    }
+
+    function transferStateText(state, simulated) {
+        const isSimulated = simulated === undefined ? simulationMode : Boolean(simulated)
+        let label
+        switch (state) {
+        case "waiting": label = qsTr("Waiting for your approval"); break
+        case "accepted": label = qsTr("Receiving"); break
+        case "sending": label = qsTr("Sending"); break
+        case "transferring": label = qsTr("Transferring"); break
+        case "completed": return isSimulated ? qsTr("Simulated completion; no physical transfer") : qsTr("Completed")
+        case "declined": label = qsTr("Declined"); break
+        case "withdrawn": label = qsTr("Sender withdrew the offer"); break
+        case "declinedOrTimedOut": label = qsTr("Declined or expired"); break
+        case "cancelled": label = qsTr("Cancelled"); break
+        case "failed": label = qsTr("Failed"); break
+        case "interrupted": label = qsTr("Interrupted when KDrop closed"); break
+        default: label = qsTr("Status unavailable"); break
+        }
+        return isSimulated ? qsTr("Simulated: %1").arg(label) : label
+    }
+
+    function deviceDisplayName(name, fallback, simulated) {
+        const displayName = name || fallback
+        const isSimulated = simulated === undefined ? simulationMode : Boolean(simulated)
+        return isSimulated ? qsTr("%1 (simulated)").arg(displayName) : displayName
+    }
+
+    function localPathFromUrl(url) {
+        const value = url.toString()
+        if (!value.startsWith("file://"))
+            return ""
+        let path = value.substring(7)
+        if (path.startsWith("localhost/"))
+            path = path.substring(9)
+        if (!path.startsWith("/"))
+            return ""
+        try {
+            return decodeURIComponent(path)
+        } catch (error) {
+            return ""
+        }
+    }
+
+    readonly property var activeTransferStates: ["waiting", "accepted", "sending", "transferring"]
+    readonly property var activeTransfers: airDrop.transfers.filter(item => activeTransferStates.includes(item.state))
+    property double visibilityDeadlineMs: 0
+    property int visibilityRemainingSeconds: 0
+    property bool visibilityExpiryRequested: false
+
+    function updateVisibilityCountdown() {
+        visibilityTimer.stop()
+        visibilityDeadlineMs = 0
+        visibilityRemainingSeconds = 0
+        visibilityExpiryRequested = false
+        if (!root.airDrop.radioActive || root.airDrop.visibilityDurationSeconds === 0)
+            return
+        const duration = Number(root.airDrop.visibilityDurationSeconds)
+        if (!Number.isFinite(duration) || duration <= 0)
+            return
+        visibilityDeadlineMs = Date.now() + duration * 1000
+        visibilityRemainingSeconds = duration
+        visibilityTimer.start()
+    }
+
+    function formatRemainingTime(seconds) {
+        const minutes = Math.floor(seconds / 60)
+        const remainingSeconds = seconds % 60
+        if (minutes > 0)
+            return qsTr("%1 min %2 sec").arg(minutes).arg(remainingSeconds, 2, 10, "0")
+        return qsTr("%1 sec").arg(remainingSeconds)
+    }
+
+    function formatHistoryTimestamp(value) {
+        const date = new Date(value)
+        if (!Number.isFinite(date.getTime()))
+            return qsTr("Date unavailable")
+        return date.toLocaleString()
+    }
+
+    Component.onCompleted: {
+        if (!root.service.mock && !root.simulationMode)
+            root.airDrop.probe()
+    }
+
+    Connections {
+        target: root.airDrop
+        function onDestinationChanged() {
+            if (root.airDrop.destination.length > 0)
+                root.selectedDestination = root.airDrop.destination
+        }
+        function onRadioActiveChanged() {
+            root.updateVisibilityCountdown()
+        }
+        function onVisibilityDurationSecondsChanged() {
+            if (root.airDrop.radioActive)
+                root.updateVisibilityCountdown()
+        }
+    }
+
+    Timer {
+        id: visibilityTimer
+        interval: 1000
+        repeat: true
+        onTriggered: {
+            if (!root.airDrop.radioActive || root.airDrop.visibilityDurationSeconds === 0) {
+                stop()
+                root.visibilityRemainingSeconds = 0
+                root.visibilityDeadlineMs = 0
+                return
+            }
+            const remaining = Math.ceil((root.visibilityDeadlineMs - Date.now()) / 1000)
+            if (remaining <= 0) {
+                stop()
+                root.visibilityRemainingSeconds = 0
+                root.visibilityDeadlineMs = 0
+                root.visibilityExpiryRequested = true
+                root.airDrop.stopRadio()
+                return
+            }
+            root.visibilityRemainingSeconds = remaining
+        }
+    }
+
+    pageStack.initialPage: Kirigami.ScrollablePage {
+        id: page
+        title: qsTr("AirDrop")
+        padding: Kirigami.Units.largeSpacing
+
+        ColumnLayout {
+            width: page.availableWidth
             spacing: Kirigami.Units.largeSpacing
 
-            Kirigami.Heading {
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                text: qsTr("KDrop is being set up")
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                Kirigami.Heading {
+                    Layout.fillWidth: true
+                    level: 1
+                    text: qsTr("Send and receive with Apple devices")
+                    wrapMode: Text.Wrap
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    color: Kirigami.Theme.disabledTextColor
+                    text: qsTr("KDrop is in early development. Check your wireless adapter before using AirDrop features.")
+                }
             }
-            QQC2.Label {
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                text: backend.mock
-                      ? qsTr("Mock mode is active. No wireless hardware will be accessed.")
-                      : qsTr("Radio diagnostics are read-only. Transfer controls are under development.")
-            }
-            QQC2.Button {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: backend.busy ? qsTr("Checking…") : qsTr("Check radio diagnostics")
-                enabled: !backend.busy
-                onClicked: backend.requestDiagnostics()
-            }
-            QQC2.BusyIndicator {
-                anchors.horizontalCenter: parent.horizontalCenter
-                running: backend.busy
-                visible: running
-            }
+
             Kirigami.InlineMessage {
-                width: parent.width
-                visible: backend.error.length > 0
-                type: Kirigami.MessageType.Error
-                text: backend.error
+                Layout.fillWidth: true
+                visible: root.service.mock
+                type: Kirigami.MessageType.Information
+                text: qsTr("Mock mode is active. The diagnostic values are sample data; no wireless hardware was inspected or changed.")
             }
-            Kirigami.FormLayout {
-                width: parent.width
-                visible: Object.keys(backend.diagnostics).length > 0
-                QQC2.Label { Kirigami.FormData.label: qsTr("Adapter:"); text: backend.diagnostics.driver || qsTr("Unknown") }
-                QQC2.Label { Kirigami.FormData.label: qsTr("Mode:"); text: backend.diagnostics.mode || qsTr("Unknown") }
-                QQC2.Label { Kirigami.FormData.label: qsTr("Status:"); text: backend.diagnostics.status || qsTr("Unknown") }
-                Repeater {
-                    model: backend.diagnostics.issues || []
-                    delegate: QQC2.Label {
-                        Kirigami.FormData.label: qsTr("Notice:")
-                        text: modelData
-                        wrapMode: Text.Wrap
+
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                visible: root.simulationMode
+                type: Kirigami.MessageType.Warning
+                text: qsTr("Simulation mode: devices, offers, and transfer activity are simulated. No physical radio is used, no files are sent or received, and a simulated completion does not mean an AirDrop transfer finished.")
+            }
+
+            QQC2.Frame {
+                Layout.fillWidth: true
+                padding: Kirigami.Units.largeSpacing
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: Kirigami.Units.mediumSpacing
+
+                    RowLayout {
                         Layout.fillWidth: true
+                        spacing: Kirigami.Units.mediumSpacing
+
+                        Kirigami.Icon {
+                            source: "network-wireless"
+                            Layout.preferredWidth: Kirigami.Units.iconSizes.large
+                            Layout.preferredHeight: Kirigami.Units.iconSizes.large
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+                            Kirigami.Heading {
+                                Layout.fillWidth: true
+                                level: 2
+                                text: qsTr("Wireless diagnostics")
+                            }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                color: Kirigami.Theme.disabledTextColor
+                                text: qsTr("This check only reads Owly's hardware report. It does not start or stop the radio.")
+                            }
+                        }
+                        QQC2.Button {
+                            text: root.service.busy ? qsTr("Checking…") : qsTr("Check")
+                            icon.name: "view-refresh"
+                            enabled: !root.service.busy
+                            onClicked: root.service.requestDiagnostics()
+                        }
+                    }
+
+                    QQC2.ProgressBar {
+                        Layout.fillWidth: true
+                        indeterminate: true
+                        visible: root.service.busy
+                    }
+
+                    Kirigami.InlineMessage {
+                        Layout.fillWidth: true
+                        visible: root.service.error.length > 0
+                        type: Kirigami.MessageType.Error
+                        text: root.service.error
+                    }
+
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: !root.hasDiagnostics && !root.service.busy && root.service.error.length === 0
+                        wrapMode: Text.Wrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: qsTr("No diagnostic report yet. Choose Check to read the current adapter and driver capabilities.")
+                    }
+
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: root.width < 600 ? 1 : 2
+                        rowSpacing: Kirigami.Units.mediumSpacing
+                        columnSpacing: Kirigami.Units.largeSpacing
+                        visible: root.hasDiagnostics
+
+                        DiagnosticValue {
+                            Layout.fillWidth: true
+                            label: qsTr("Wireless adapter")
+                            value: root.report.driver || qsTr("Not reported")
+                        }
+                        DiagnosticValue {
+                            Layout.fillWidth: true
+                            label: qsTr("Device identifier")
+                            value: root.report.device || qsTr("Not reported")
+                        }
+                        DiagnosticValue {
+                            Layout.fillWidth: true
+                            label: qsTr("Radio mode")
+                            value: root.report.mode || qsTr("Not reported")
+                        }
+                        DiagnosticValue {
+                            Layout.fillWidth: true
+                            label: qsTr("Driver profile")
+                            value: root.report.status || qsTr("Not reported")
+                        }
+                        DiagnosticValue {
+                            Layout.fillWidth: true
+                            label: qsTr("Wireless interface")
+                            value: root.report.station || qsTr("Not reported")
+                        }
+                        DiagnosticValue {
+                            Layout.fillWidth: true
+                            label: qsTr("AWDL channel")
+                            value: root.report.channel !== undefined ? String(root.report.channel) : qsTr("Not reported")
+                        }
+                    }
+
+                    Kirigami.InlineMessage {
+                        Layout.fillWidth: true
+                        visible: root.hasDiagnostics && root.report.hardware === false
+                        type: Kirigami.MessageType.Error
+                        text: qsTr("Owly did not identify supported wireless hardware. Review the notices below.")
+                    }
+                    Kirigami.InlineMessage {
+                        Layout.fillWidth: true
+                        visible: root.hasDiagnostics && root.report.mode === "exclusive"
+                        type: Kirigami.MessageType.Warning
+                        text: qsTr("Exclusive radio mode can disconnect normal Wi-Fi while an AirDrop session is active. KDrop has not started a session.")
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+                        visible: root.hasDiagnostics && (root.report.issues || []).length > 0
+
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            level: 3
+                            text: qsTr("Owly notices")
+                        }
+                        Repeater {
+                            model: root.report.issues || []
+                            delegate: RowLayout {
+                                id: notice
+                                required property string modelData
+                                Layout.fillWidth: true
+                                spacing: Kirigami.Units.smallSpacing
+                                Kirigami.Icon {
+                                    source: "dialog-warning"
+                                    Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                                    Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                                }
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    text: notice.modelData
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+                        }
                     }
                 }
             }
+
+            QQC2.Frame {
+                Layout.fillWidth: true
+                padding: Kirigami.Units.largeSpacing
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: Kirigami.Units.mediumSpacing
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Kirigami.Heading { Layout.fillWidth: true; level: 2; text: qsTr("AirDrop session") }
+                        QQC2.Button {
+                            text: root.airDrop.radioActive ? qsTr("Stop AirDrop")
+                                  : root.airDrop.radioStarting ? qsTr("Starting…")
+                                  : root.airDrop.backendReady ? qsTr("Start AirDrop")
+                                  : qsTr("Connecting…")
+                            icon.name: root.airDrop.radioActive ? "media-playback-stop"
+                                        : root.airDrop.radioStarting ? "view-refresh"
+                                        : "media-playback-start"
+                            enabled: root.airDrop.radioActive || (root.airDrop.backendReady
+                                      && !root.airDrop.radioStarting
+                                      && !root.airDrop.confirmationRequired)
+                            Accessible.name: root.airDrop.radioActive ? qsTr("Stop the AirDrop session")
+                                               : root.airDrop.radioStarting ? qsTr("Starting the AirDrop radio")
+                                               : !root.airDrop.backendReady ? qsTr("Connecting to the Owly backend")
+                                               : qsTr("Start an AirDrop session")
+                            onClicked: {
+                                if (root.airDrop.radioActive)
+                                    root.airDrop.stopRadio()
+                                else
+                                    root.airDrop.startRadio(root.selectedDestination)
+                            }
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: !root.airDrop.radioActive
+                        wrapMode: Text.Wrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: qsTr("Starting activates the adapter for AirDrop. KDrop will ask again before using exclusive or unknown radio mode.")
+                    }
+                    QQC2.ProgressBar {
+                        Layout.fillWidth: true
+                        visible: root.airDrop.radioStarting
+                                 || (!root.airDrop.backendReady && root.airDrop.error.length === 0)
+                        indeterminate: true
+                    }
+                    Kirigami.InlineMessage {
+                        Layout.fillWidth: true
+                        visible: root.airDrop.confirmationRequired
+                        type: Kirigami.MessageType.Warning
+                        text: qsTr("Owly reports %1 mode. Starting can disconnect normal Wi-Fi. Continue only if you accept that impact.").arg(root.airDrop.radioMode)
+                        actions: [
+                            Kirigami.Action {
+                                text: qsTr("Start anyway")
+                                icon.name: "dialog-ok-apply"
+                                onTriggered: root.airDrop.confirmRadioStart()
+                            },
+                            Kirigami.Action {
+                                text: qsTr("Cancel")
+                                icon.name: "dialog-cancel"
+                                onTriggered: root.airDrop.stopRadio()
+                            }
+                        ]
+                    }
+                    Kirigami.InlineMessage {
+                        Layout.fillWidth: true
+                        visible: root.airDrop.error.length > 0
+                        type: Kirigami.MessageType.Error
+                        text: root.airDrop.error
+                    }
+                    QQC2.Button {
+                        visible: !root.airDrop.backendReady && root.airDrop.error.length > 0
+                        text: qsTr("Retry backend connection")
+                        icon.name: "view-refresh"
+                        onClicked: root.airDrop.probe()
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: root.airDrop.radioActive
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            level: 3
+                            text: qsTr("Nearby devices")
+                        }
+                        QQC2.Button {
+                                text: root.airDrop.discovering ? qsTr("Searching…") : qsTr("Find devices")
+                            icon.name: "search"
+                            enabled: !root.airDrop.discovering
+                            onClicked: root.airDrop.discover(20)
+                        }
+                    }
+                    QQC2.Frame {
+                        Layout.fillWidth: true
+                        padding: Kirigami.Units.mediumSpacing
+                        ColumnLayout {
+                            anchors.fill: parent
+                            spacing: Kirigami.Units.smallSpacing
+                            Kirigami.Heading {
+                                Layout.fillWidth: true
+                                level: 3
+                                text: qsTr("Session settings")
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Visibility duration")
+                                }
+                                QQC2.ComboBox {
+                                    id: visibilityDurationChoice
+                                    textRole: "label"
+                                    valueRole: "seconds"
+                                    model: [
+                                        { label: qsTr("10 minutes"), seconds: 600 },
+                                        { label: qsTr("30 minutes"), seconds: 1800 },
+                                        { label: qsTr("Until disabled"), seconds: 0 }
+                                    ]
+                                    currentValue: root.airDrop.visibilityDurationSeconds
+                                    Accessible.name: qsTr("Default AirDrop visibility duration")
+                                    onActivated: {
+                                        root.airDrop.setVisibilityDurationSeconds(Number(currentValue))
+                                        if (root.airDrop.radioActive)
+                                            root.updateVisibilityCountdown()
+                                    }
+                                }
+                            }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                visible: !root.airDrop.radioActive
+                                wrapMode: Text.Wrap
+                                color: Kirigami.Theme.disabledTextColor
+                                text: qsTr("AirDrop is off. Choose Start AirDrop to become visible using this duration; changing settings will not start the radio.")
+                            }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                visible: root.airDrop.radioActive && root.airDrop.visibilityDurationSeconds > 0
+                                text: root.visibilityExpiryRequested
+                                      ? qsTr("Visibility expired; stopping AirDrop…")
+                                      : qsTr("Visible for %1").arg(root.formatRemainingTime(root.visibilityRemainingSeconds))
+                                Accessible.name: qsTr("AirDrop visibility ends in %1").arg(root.formatRemainingTime(root.visibilityRemainingSeconds))
+                            }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                visible: root.airDrop.radioActive && root.airDrop.visibilityDurationSeconds === 0
+                                text: qsTr("Visible until you stop AirDrop.")
+                            }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                visible: !root.airDrop.radioActive
+                                text: qsTr("Current state: Off")
+                                color: Kirigami.Theme.disabledTextColor
+                            }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                text: qsTr("Choose the receive folder")
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    text: root.selectedDestination
+                                    wrapMode: Text.WrapAnywhere
+                                    Accessible.name: qsTr("Receive folder: %1").arg(root.selectedDestination)
+                                }
+                                QQC2.Button {
+                                    text: qsTr("Change…")
+                                    icon.name: "folder-open"
+                                    enabled: !root.airDrop.radioActive && !root.airDrop.radioStarting
+                                             && !root.airDrop.confirmationRequired
+                                    onClicked: destinationDialog.open()
+                                }
+                            }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                visible: root.airDrop.radioActive
+                                wrapMode: Text.Wrap
+                                color: Kirigami.Theme.disabledTextColor
+                                text: qsTr("Stop AirDrop before changing the receive folder. This choice is saved for the next session.")
+                            }
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: root.airDrop.radioActive && root.airDrop.devices.length === 0
+                        wrapMode: Text.Wrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: root.airDrop.discovering
+                              ? (root.simulationMode ? qsTr("Looking for simulated devices…") : qsTr("Looking for nearby AirDrop devices…"))
+                              : (root.simulationMode ? qsTr("No simulated devices yet. Choose Find devices to run a sample discovery.")
+                                                     : qsTr("No nearby devices yet. Choose Find devices to search for 20 seconds."))
+                    }
+                    Repeater {
+                        model: root.airDrop.devices
+                        delegate: QQC2.Frame {
+                            id: deviceDelegate
+                            required property var modelData
+                            Layout.fillWidth: true
+                            RowLayout {
+                                anchors.fill: parent
+                                Kirigami.Icon { source: "computer"; Layout.preferredWidth: Kirigami.Units.iconSizes.medium; Layout.preferredHeight: Kirigami.Units.iconSizes.medium }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    QQC2.Label { Layout.fillWidth: true; text: root.deviceDisplayName(deviceDelegate.modelData.name, qsTr("Apple device")); font.bold: true; textFormat: Text.PlainText }
+                                    QQC2.Label { Layout.fillWidth: true; text: deviceDelegate.modelData.model || ""; color: Kirigami.Theme.disabledTextColor; textFormat: Text.PlainText }
+                                }
+                                QQC2.Button {
+                                    text: root.pendingFilePaths.length > 0 ? qsTr("Send selected files") : qsTr("Choose files")
+                                    icon.name: "document-send"
+                                    Accessible.name: root.pendingFilePaths.length > 0
+                                                    ? qsTr("Send selected files to %1").arg(deviceDelegate.modelData.name || qsTr("Apple device"))
+                                                    : qsTr("Choose files to send to %1").arg(deviceDelegate.modelData.name || qsTr("Apple device"))
+                                    onClicked: {
+                                        const peerId = String(deviceDelegate.modelData.peer_id)
+                                        if (root.pendingFilePaths.length > 0) {
+                                            root.airDrop.sendFiles(peerId, root.pendingFilePaths)
+                                            root.pendingFilePaths = []
+                                        } else {
+                                            root.selectedPeerId = peerId
+                                            fileDialog.open()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: root.airDrop.radioActive
+                        wrapMode: Text.Wrap
+                        color: Kirigami.Theme.disabledTextColor
+                                text: root.simulationMode
+                                      ? qsTr("Simulated incoming offers do not save files. Review each offer before accepting it. This build uses Everyone visibility; Contacts Only is not available.")
+                                      : qsTr("Incoming files are saved in the selected folder. Review each offer before accepting it. This build uses Everyone visibility; Contacts Only is not available. The folder choice is saved for future sessions.")
+                    }
+                    Kirigami.InlineMessage {
+                        Layout.fillWidth: true
+                        visible: root.pendingFilePaths.length > 0
+                        type: Kirigami.MessageType.Information
+                        text: root.simulationMode
+                              ? qsTr("%n file(s) were selected from another app. Start a simulated session, then choose a demo device below to preview a send. No file will be read or sent.", "", root.pendingFilePaths.length)
+                              : qsTr("%n file(s) were selected from another app. Start an AirDrop session, then choose a nearby device below to send them. KDrop will not start the radio automatically.", "", root.pendingFilePaths.length)
+                        actions: [
+                            Kirigami.Action {
+                                text: qsTr("Clear selection")
+                                icon.name: "edit-clear"
+                                onTriggered: root.pendingFilePaths = []
+                            }
+                        ]
+                    }
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        visible: root.activeTransfers.length > 0
+                        level: 3
+                        text: qsTr("Current transfers")
+                    }
+                    Repeater {
+                        model: root.activeTransfers
+                        delegate: QQC2.Frame {
+                            id: transferDelegate
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Accessible.name: transferDelegate.modelData.direction === "incoming"
+                                             ? qsTr("Incoming transfer from %1, %2").arg(root.deviceDisplayName(transferDelegate.modelData.sender, qsTr("unknown sender"))).arg(root.transferStateText(transferDelegate.modelData.state))
+                                             : qsTr("Outgoing transfer to %1, %2").arg(root.deviceDisplayName(transferDelegate.modelData.peer_name, qsTr("device"))).arg(root.transferStateText(transferDelegate.modelData.state))
+                            ColumnLayout {
+                                anchors.fill: parent
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: Kirigami.Units.smallSpacing
+                                        QQC2.Label {
+                                            Layout.fillWidth: true
+                                            text: transferDelegate.modelData.direction === "incoming"
+                                                  ? (root.simulationMode ? qsTr("Simulated incoming offer from %1").arg(transferDelegate.modelData.sender || qsTr("unknown sender"))
+                                                                         : qsTr("Incoming offer from %1").arg(transferDelegate.modelData.sender || qsTr("unknown sender")))
+                                                  : (root.simulationMode
+                                                     ? qsTr("Simulated send to %1").arg(root.deviceDisplayName(transferDelegate.modelData.peer_name, qsTr("device")))
+                                                     : qsTr("Sending to %1").arg(root.deviceDisplayName(transferDelegate.modelData.peer_name, qsTr("device"))))
+                                            font.bold: true
+                                            textFormat: Text.PlainText
+                                        }
+                                        QQC2.Label {
+                                            Layout.fillWidth: true
+                                            text: root.transferStateText(transferDelegate.modelData.state)
+                                            color: Kirigami.Theme.disabledTextColor
+                                        }
+                                    }
+                                    QQC2.Button {
+                                        visible: transferDelegate.modelData.state === "waiting"
+                                        text: qsTr("Accept")
+                                        icon.name: "dialog-ok-apply"
+                                        Accessible.name: qsTr("Accept incoming transfer from %1").arg(transferDelegate.modelData.sender || qsTr("unknown sender"))
+                                        onClicked: root.airDrop.acceptTransfer(String(transferDelegate.modelData.transfer_id))
+                                    }
+                                    QQC2.Button {
+                                        visible: transferDelegate.modelData.state === "waiting"
+                                        text: qsTr("Decline")
+                                        icon.name: "dialog-cancel"
+                                        Accessible.name: qsTr("Decline incoming transfer from %1").arg(transferDelegate.modelData.sender || qsTr("unknown sender"))
+                                        onClicked: root.airDrop.declineTransfer(String(transferDelegate.modelData.transfer_id))
+                                    }
+                                    QQC2.Button {
+                                        visible: transferDelegate.modelData.state === "sending" || transferDelegate.modelData.state === "transferring"
+                                        text: qsTr("Cancel")
+                                        icon.name: "process-stop"
+                                        onClicked: root.airDrop.cancelTransfer(String(transferDelegate.modelData.transfer_id))
+                                    }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    visible: (transferDelegate.modelData.files || []).length > 0
+                                    Repeater {
+                                        model: transferDelegate.modelData.files || []
+                                        delegate: QQC2.Label {
+                                            required property string modelData
+                                            required property int index
+                                            Layout.fillWidth: true
+                                            wrapMode: Text.Wrap
+                                            textFormat: Text.PlainText
+                                            text: {
+                                                const sizes = transferDelegate.modelData.sizes || []
+                                                const size = sizes[index]
+                                                return size !== undefined && String(size).length > 0
+                                                        ? qsTr("%1 — %2").arg(modelData).arg(root.formatFileSize(size))
+                                                        : modelData
+                                            }
+                                        }
+                                    }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    visible: (transferDelegate.modelData.urls || []).length > 0
+                                    QQC2.Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("Link offer")
+                                        font.bold: true
+                                    }
+                                    Repeater {
+                                        model: transferDelegate.modelData.urls || []
+                                        delegate: QQC2.Label {
+                                            required property string modelData
+                                            Layout.fillWidth: true
+                                            wrapMode: Text.Wrap
+                                            textFormat: Text.PlainText
+                                            text: modelData
+                                        }
+                                    }
+                                }
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    visible: transferDelegate.modelData.state === "waiting"
+                                             && (transferDelegate.modelData.files || []).length === 0
+                                             && (transferDelegate.modelData.urls || []).length === 0
+                                    wrapMode: Text.Wrap
+                                    color: Kirigami.Theme.disabledTextColor
+                                    text: qsTr("Offer details are unavailable. Accept only if you recognize the sender.")
+                                }
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    visible: transferDelegate.modelData.state === "waiting"
+                                             && Number(transferDelegate.modelData.authorizationTimeoutSeconds || 0) > 0
+                                    wrapMode: Text.Wrap
+                                    color: Kirigami.Theme.disabledTextColor
+                                    text: qsTr("Owly gives this request an authorization window of %1 seconds.").arg(transferDelegate.modelData.authorizationTimeoutSeconds)
+                                }
+                                QQC2.ProgressBar {
+                                    Layout.fillWidth: true
+                                    visible: transferDelegate.modelData.state === "accepted"
+                                             || transferDelegate.modelData.state === "transferring"
+                                             || (transferDelegate.modelData.state === "sending" && transferDelegate.modelData.progressAvailable)
+                                    indeterminate: transferDelegate.modelData.direction === "incoming"
+                                                   || !transferDelegate.modelData.progressAvailable
+                                    from: 0
+                                    to: Math.max(1, Number(transferDelegate.modelData.total || 1))
+                                    value: Number(transferDelegate.modelData.sent || 0)
+                                    Accessible.name: transferDelegate.modelData.direction === "incoming"
+                                                     ? qsTr("Receiving file transfer; progress is unavailable from Owly")
+                                                     : qsTr("Sending transfer; progress counts compressed archive bytes")
+                                }
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    visible: transferDelegate.modelData.direction === "incoming"
+                                             && (transferDelegate.modelData.state === "accepted"
+                                                 || transferDelegate.modelData.state === "transferring")
+                                    color: Kirigami.Theme.disabledTextColor
+                                    text: root.simulationMode
+                                          ? qsTr("This simulated indicator does not represent a real file transfer or receive progress.")
+                                          : qsTr("Owly does not report receive progress. The indicator shows that the transfer is active, not how much is complete.")
+                                }
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    visible: transferDelegate.modelData.progressAvailable && transferDelegate.modelData.direction === "outgoing"
+                                    color: Kirigami.Theme.disabledTextColor
+                                    text: root.simulationMode
+                                          ? qsTr("Simulated progress: %1 of %2 compressed archive bytes.")
+                                            .arg(root.formatFileSize(transferDelegate.modelData.sent))
+                                            .arg(root.formatFileSize(transferDelegate.modelData.total))
+                                          : qsTr("Sent %1 of %2 compressed archive bytes.")
+                                            .arg(root.formatFileSize(transferDelegate.modelData.sent))
+                                            .arg(root.formatFileSize(transferDelegate.modelData.total))
+                                }
+                            }
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: root.airDrop.radioActive && root.activeTransfers.length === 0
+                        wrapMode: Text.Wrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: qsTr("No active transfers.")
+                    }
+                }
+            }
+
+            QQC2.Frame {
+                Layout.fillWidth: true
+                padding: Kirigami.Units.mediumSpacing
+                RowLayout {
+                    anchors.fill: parent
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            level: 2
+                            text: qsTr("Transfer history")
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: qsTr("%n saved record(s)", "", root.airDrop.history.length)
+                            color: Kirigami.Theme.disabledTextColor
+                        }
+                    }
+                    QQC2.Button {
+                        text: qsTr("View history")
+                        icon.name: "view-history"
+                        onClicked: root.pageStack.push(historyPageComponent)
+                    }
+                }
+            }
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                font: Kirigami.Theme.smallFont
+                color: Kirigami.Theme.disabledTextColor
+                text: qsTr("KDrop is independent and is not affiliated with Apple or endorsed by KDE.")
+            }
         }
     }
+
+    Component {
+        id: historyPageComponent
+
+        Kirigami.ScrollablePage {
+            id: historyPage
+            title: qsTr("Transfer history")
+            padding: Kirigami.Units.largeSpacing
+
+            ColumnLayout {
+                width: historyPage.availableWidth
+                spacing: Kirigami.Units.largeSpacing
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            level: 1
+                            text: qsTr("Transfer history")
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: qsTr("%n saved record(s)", "", root.airDrop.history.length)
+                            color: Kirigami.Theme.disabledTextColor
+                        }
+                    }
+                    QQC2.Button {
+                        text: qsTr("Open receive folder")
+                        icon.name: "folder-open"
+                        Accessible.name: qsTr("Open the configured receive folder")
+                        onClicked: root.airDrop.requestOpenReceiveFolder()
+                    }
+                    QQC2.Button {
+                        text: qsTr("Clear history")
+                        icon.name: "edit-clear-history"
+                        enabled: root.airDrop.history.length > 0
+                        onClicked: clearHistoryDialog.open()
+                    }
+                }
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    color: Kirigami.Theme.disabledTextColor
+                    text: qsTr("Removing history records does not delete received or sent files.")
+                }
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: root.airDrop.history.length === 0
+                    wrapMode: Text.Wrap
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("No transfer history yet.")
+                }
+
+                Repeater {
+                    model: root.airDrop.history
+                    delegate: QQC2.Frame {
+                        id: historyEntry
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Accessible.name: qsTr("%1 transfer with %2, %3")
+                                         .arg(historyEntry.modelData.direction === "incoming" ? qsTr("Incoming") : qsTr("Outgoing"))
+                                         .arg(root.deviceDisplayName(historyEntry.modelData.device, qsTr("unknown device"), historyEntry.modelData.simulated))
+                                         .arg(root.transferStateText(historyEntry.modelData.status, historyEntry.modelData.simulated))
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            spacing: Kirigami.Units.smallSpacing
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    QQC2.Label {
+                                        Layout.fillWidth: true
+                                        text: historyEntry.modelData.direction === "incoming"
+                                              ? qsTr("From %1").arg(root.deviceDisplayName(historyEntry.modelData.device, qsTr("unknown device"), historyEntry.modelData.simulated))
+                                              : qsTr("To %1").arg(root.deviceDisplayName(historyEntry.modelData.device, qsTr("unknown device"), historyEntry.modelData.simulated))
+                                        font.bold: true
+                                        textFormat: Text.PlainText
+                                    }
+                                    QQC2.Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("%1 · %2").arg(root.transferStateText(historyEntry.modelData.status, historyEntry.modelData.simulated))
+                                             .arg(root.formatHistoryTimestamp(historyEntry.modelData.timestamp))
+                                        color: Kirigami.Theme.disabledTextColor
+                                    }
+                                }
+                                QQC2.Button {
+                                    text: qsTr("Remove")
+                                    icon.name: "edit-delete"
+                                    Accessible.name: qsTr("Remove this history record; files will not be deleted")
+                                    onClicked: root.airDrop.removeHistoryEntry(String(historyEntry.modelData.history_id))
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                visible: (historyEntry.modelData.files || []).length > 0
+                                Repeater {
+                                    model: historyEntry.modelData.files || []
+                                    delegate: RowLayout {
+                                        id: historyFileRow
+                                        required property string modelData
+                                        required property int index
+                                        Layout.fillWidth: true
+                                        QQC2.Label {
+                                            Layout.fillWidth: true
+                                            wrapMode: Text.Wrap
+                                            textFormat: Text.PlainText
+                                            text: {
+                                                const sizes = historyEntry.modelData.sizes || []
+                                                const size = sizes[historyFileRow.index]
+                                                return size !== undefined && String(size).length > 0
+                                                        ? qsTr("%1 — %2").arg(historyFileRow.modelData).arg(root.formatFileSize(size))
+                                                        : historyFileRow.modelData
+                                            }
+                                        }
+                                        QQC2.Button {
+                                            text: qsTr("Open")
+                                            icon.name: "document-open"
+                                            visible: historyEntry.modelData.direction === "incoming"
+                                                     && !historyEntry.modelData.simulated
+                                                     && historyEntry.modelData.status === "completed"
+                                                     && (historyEntry.modelData.paths || []).length > historyFileRow.index
+                                                     && String(historyEntry.modelData.paths[historyFileRow.index]).length > 0
+                                            Accessible.name: qsTr("Open received file %1").arg(historyFileRow.modelData)
+                                            onClicked: root.airDrop.requestOpenReceivedFile(
+                                                           String(historyEntry.modelData.history_id), historyFileRow.index)
+                                        }
+                                    }
+                                }
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    visible: Number(historyEntry.modelData.filesOmitted || 0) > 0
+                                    wrapMode: Text.Wrap
+                                    color: Kirigami.Theme.disabledTextColor
+                                    text: qsTr("… and %n more file(s)", "", Number(historyEntry.modelData.filesOmitted || 0))
+                                }
+                            }
+
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                visible: String(historyEntry.modelData.error || "").length > 0
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                                color: Kirigami.Theme.negativeTextColor
+                                text: historyEntry.modelData.error || ""
+                            }
+                        }
+                    }
+                }
+
+            }
+        }
+    }
+
+    QQC2.Dialog {
+        id: clearHistoryDialog
+        title: qsTr("Clear transfer history?")
+        modal: true
+        standardButtons: QQC2.Dialog.Yes | QQC2.Dialog.Cancel
+        onAccepted: root.airDrop.clearHistory()
+
+        QQC2.Label {
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: qsTr("This permanently removes the history records. Files on disk will not be changed.")
+        }
+    }
+
+    QQD.FileDialog {
+        id: fileDialog
+        title: qsTr("Choose files to send")
+        fileMode: QQD.FileDialog.OpenFiles
+        onAccepted: root.airDrop.sendFiles(root.selectedPeerId, selectedFiles.map(url => url.toLocalFile()))
+    }
+
+    QQD.FolderDialog {
+        id: destinationDialog
+        title: qsTr("Choose the receive folder")
+        onAccepted: {
+            const path = root.localPathFromUrl(selectedFolder)
+            if (path.length > 0) {
+                root.selectedDestination = path
+                root.airDrop.setDestination(path)
+            }
+        }
+    }
+
+    component DiagnosticValue: QQC2.Frame {
+        id: valueRoot
+        property string label
+        property string value
+        padding: Kirigami.Units.mediumSpacing
+        background: Rectangle {
+            radius: Kirigami.Units.smallSpacing
+            color: Kirigami.Theme.backgroundColor
+            border.color: Kirigami.Theme.disabledTextColor
+        }
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: Kirigami.Units.smallSpacing
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: valueRoot.label
+                color: Kirigami.Theme.disabledTextColor
+                font: Kirigami.Theme.smallFont
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: valueRoot.value
+                wrapMode: Text.Wrap
+                font.bold: true
+                textFormat: Text.PlainText
+            }
+        }
+    }
+
 }

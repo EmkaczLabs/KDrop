@@ -2,7 +2,7 @@
 
 KDrop is a native KDE Plasma application for exchanging files with Apple devices through the AirDrop protocol, powered by [Owly](https://github.com/t4t5/owly).
 
-> **Early development — not ready for file transfers.** This repository currently contains a native Kirigami window and read-only Owly diagnostics. Receive, send, radio lifecycle, tray integration and history are not implemented. Do not rely on KDrop to receive files.
+> **Early development — physical interoperability is unverified.** KDrop now includes an Owly-backed radio lifecycle, AirDrop discovery, incoming offer authorization and outgoing transfers. It has not been verified with a physical Apple device. Test only with devices and files you control, and review the exclusive-mode warning before starting a session.
 
 KDrop is an independent open-source project. It is not affiliated with Apple or KDE, and is not certified or endorsed by either.
 
@@ -14,6 +14,10 @@ KDrop is an independent open-source project. It is not affiliated with Apple or 
 - Provide outgoing transfers, truthful progress, a configurable destination and local history.
 - Offer deterministic mock behavior for development without radio hardware.
 
+## Current functionality
+
+The app can display Owly's read-only hardware report, request a user-confirmed radio session, discover nearby AirDrop peers, send selected files, and present incoming offers for explicit approval. The `--send` entry point stages selected files until the user chooses a peer. It stays resident in the system tray and forwards activation to one running process. Receive folder and visibility-duration preferences persist, and a bounded transfer history is stored with owner-only permissions. Mock mode provides a fully simulated session with sample devices, offers, and transfer states. It never uses the radio or network and never reads or writes transfer files. Device-name, notification, tray and autostart preferences are not available; BLE-assisted receiver wake is unsupported. Receive progress is indeterminate; send progress counts compressed archive bytes as reported by Owly.
+
 This differs from LocalSend: KDrop aims to appear in Apple's native AirDrop interface and speak Apple's AirDrop protocol over AWDL. LocalSend requires its application on both devices and uses its own protocol. KDrop does not implement LocalSend.
 
 ## Platforms and hardware
@@ -24,23 +28,23 @@ The development machine's Intel AX210 works with Owly in exclusive mode on chann
 
 ## Build
 
-Install CMake 3.24+, a C++20 compiler, Qt 6.6+, ECM 6, KDE Frameworks 6 and Kirigami 6, then run:
+Install CMake 3.24+, a C++20 compiler, Rust 1.88+ with Cargo, Qt 6.6+, ECM 6, KDE Frameworks 6 and Kirigami 6, then run:
 
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build
     ctest --test-dir build --output-on-failure
 
-Build requirements and limitations are in [docs/BUILDING.md](docs/BUILDING.md). There is no supported installation package yet; see [docs/INSTALLATION.md](docs/INSTALLATION.md).
+Build requirements and limitations are in [docs/BUILDING.md](docs/BUILDING.md). See [docs/INSTALLATION.md](docs/INSTALLATION.md) for the development Arch package.
 
 ## Mock mode
 
     ./build/kdrop --mock
 
-Mock mode currently supplies deterministic diagnostic data only. It does not simulate completed discovery or file transfers.
+Mock mode simulates startup confirmation, discovery, incoming authorization, outgoing transfer progress, cancellation, and history. All simulated activity is labeled; no physical radio, network, or transfer file access occurs.
 
 ## Security
 
-KDrop is not yet a functional receiver. Never use early development builds for sensitive transfers. When implemented, incoming offers will require user approval and files will not be opened automatically. Read [Security Policy](SECURITY.md) and [security notes](docs/SECURITY.md).
+KDrop has not completed physical interoperability testing and should not be used for sensitive transfers. Incoming offers require user approval, received files are not opened automatically, and desktop open actions validate the selected path against the configured receive directory. Read [Security Policy](SECURITY.md) and [security notes](docs/SECURITY.md).
 
 ## Development and contribution
 
