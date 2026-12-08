@@ -21,7 +21,7 @@ SystemTray::SystemTray(QWindow *window, QObject *parent)
 {
     m_item->setCategory(KStatusNotifierItem::ApplicationStatus);
     m_item->setTitle(tr("KDrop"));
-    m_item->setIconByName(u"kdrop"_s);
+    m_item->setIconByName(QIcon::hasThemeIcon(u"kdrop-symbolic"_s) ? u"kdrop-symbolic"_s : u"kdrop"_s);
     m_item->setToolTip(u"kdrop"_s, tr("KDrop"), tr("AirDrop sharing is off"));
     m_item->setStatus(KStatusNotifierItem::Active);
     m_item->setAssociatedWindow(window);
@@ -51,6 +51,7 @@ SystemTray::SystemTray(QWindow *window, QObject *parent)
     menu->addSeparator();
     auto *send = menu->addAction(QIcon::fromTheme(u"document-send"_s), tr("Send files…"));
     auto *folder = menu->addAction(QIcon::fromTheme(u"folder-open"_s), tr("Open receive folder"));
+    auto *transfers = menu->addAction(QIcon::fromTheme(u"folder-download"_s), tr("Transfers"));
     auto *settings = menu->addAction(QIcon::fromTheme(u"configure"_s), tr("Settings"));
     menu->addSeparator();
     auto *quit = menu->addAction(QIcon::fromTheme(u"application-exit"_s), tr("Quit"));
@@ -59,6 +60,7 @@ SystemTray::SystemTray(QWindow *window, QObject *parent)
     connect(open, &QAction::triggered, this, &SystemTray::openRequested);
     connect(send, &QAction::triggered, this, &SystemTray::sendFilesRequested);
     connect(folder, &QAction::triggered, this, &SystemTray::openReceiveFolderRequested);
+    connect(transfers, &QAction::triggered, this, &SystemTray::transfersRequested);
     connect(settings, &QAction::triggered, this, &SystemTray::settingsRequested);
     connect(quit, &QAction::triggered, this, &SystemTray::quitRequested);
     connect(m_item, &KStatusNotifierItem::activateRequested, this,
@@ -138,11 +140,12 @@ void SystemTray::refreshStatus()
         : m_sending ? tr("Sending files")
         : m_receiving ? (m_mockMode ? tr("Mock sharing session active") : tr("Visible to nearby Apple devices"))
         : tr("AirDrop sharing is off");
+    const QString idleIcon = QIcon::hasThemeIcon(u"kdrop-symbolic"_s) ? u"kdrop-symbolic"_s : u"kdrop"_s;
     const QString icon = !m_error.isEmpty() ? u"dialog-error"_s
         : (m_starting || m_discovering) ? u"view-refresh"_s
         : m_sending ? u"document-send"_s
         : m_receiving ? u"network-wireless"_s
-        : u"kdrop"_s;
+        : idleIcon;
     m_item->setIconByName(icon);
     m_item->setToolTip(u"kdrop"_s, tr("KDrop"), sanitizeNotificationText(state, 512));
     m_item->setStatus(m_pendingOffer ? KStatusNotifierItem::NeedsAttention : KStatusNotifierItem::Active);

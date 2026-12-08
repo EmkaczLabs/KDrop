@@ -54,9 +54,9 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), [architecture](docs/ARCHITECTURE.md), a
 
 These are captures of the running application in deterministic mock mode. They show the current KDE light and dark appearance, not radio discovery or physical transfers.
 
-| Light | Dark |
+| AirDrop window (mock mode) | Dedicated Dolphin send window (mock mode) |
 |---|---|
-| ![KDrop in labeled mock mode, light appearance](docs/screenshots/kdrop-mock-light.png) | ![KDrop in labeled mock mode, dark appearance](docs/screenshots/kdrop-mock-dark.png) |
+| ![KDrop AirDrop window in labeled mock mode](docs/screenshots/kdrop-mock-light.png) | ![KDrop dedicated send window in labeled mock mode](docs/screenshots/kdrop-mock-send.png) |
 
 ## Upstream acknowledgments
 

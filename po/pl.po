@@ -12,7 +12,47 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4 && "
 "(n%100<12 || n%100>14) ? 1 : 2));\n"
 
-#: ../home/emkacz/Projects/KDrop/src/backend.cpp:25
+#: ../qml/pages/AirDropPage.qml:34
+msgctxt "AirDropPage|"
+msgid "AirDrop"
+msgstr "AirDrop"
+
+#: ../qml/pages/AirDropPage.qml:43
+msgctxt "AirDropPage|"
+msgid "Transfers (%1)"
+msgstr "Transfery (%1)"
+
+#: ../qml/pages/AirDropPage.qml:44
+msgctxt "AirDropPage|"
+msgid "Transfers"
+msgstr "Transfery"
+
+#: ../qml/pages/AirDropPage.qml:49
+msgctxt "AirDropPage|"
+msgid "Settings"
+msgstr "Ustawienia"
+
+#: ../qml/pages/AirDropPage.qml:54
+msgctxt "AirDropPage|"
+msgid "Diagnostics"
+msgstr "Diagnostyka"
+
+#: ../qml/pages/AirDropPage.qml:68
+msgctxt "AirDropPage|"
+msgid "Mock mode active: devices, offers, and transfers are simulated locally."
+msgstr "Tryb symulacji aktywny: urządzenia, oferty i transfery są symulowane lokalnie."
+
+#: ../qml/pages/AirDropPage.qml:146
+msgctxt "AirDropPage|"
+msgid "Active transfers"
+msgstr "Aktywne transfery"
+
+#: ../qml/pages/AirDropPage.qml:149
+msgctxt "AirDropPage|"
+msgid "View all"
+msgstr "Pokaż wszystkie"
+
+#: ../src/backend.cpp:25
 msgctxt "Backend|"
 msgid ""
 "Could not start Owly. Install Owly and make sure it is available on PATH."
@@ -20,23 +60,23 @@ msgstr ""
 "Nie można uruchomić Owly. Zainstaluj Owly i upewnij się, że jest dostępny w "
 "PATH."
 
-#: ../home/emkacz/Projects/KDrop/src/backend.cpp:34
+#: ../src/backend.cpp:34
 msgctxt "Backend|"
 msgid "Owly diagnostics timed out. You can try again."
 msgstr "Przekroczono limit czasu diagnostyki Owly. Możesz spróbować ponownie."
 
-#: ../home/emkacz/Projects/KDrop/src/backend.cpp:40
+#: ../src/backend.cpp:40
 msgctxt "Backend|"
 msgid "Owly diagnostics did not exit normally."
 msgstr "Diagnostyka Owly zakończyła się nieprawidłowo."
 
-#: ../home/emkacz/Projects/KDrop/src/backend.cpp:51
+#: ../src/backend.cpp:51
 #, qt-format
 msgctxt "Backend|"
 msgid "Owly returned invalid diagnostic data (exit code %1)."
 msgstr "Owly zwrócił nieprawidłowe dane diagnostyczne (kod wyjścia %1)."
 
-#: ../home/emkacz/Projects/KDrop/src/backend.cpp:61
+#: ../src/backend.cpp:61
 #, qt-format
 msgctxt "Backend|"
 msgid ""
@@ -46,1432 +86,1595 @@ msgstr ""
 "Owly zwrócił raport diagnostyczny, ale karta nie jest gotowa (kod wyjścia "
 "%1)."
 
-#: ../home/emkacz/Projects/KDrop/src/backend.cpp:103
+#: ../src/backend.cpp:103
 msgctxt "Backend|"
 msgid "Mock data only; no radio was inspected or changed."
 msgstr "Tylko dane testowe; nie sprawdzono ani nie zmieniono radia."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:139
+#: ../qml/components/DeviceList.qml:27
+msgctxt "DeviceList|"
+msgid "Nearby devices"
+msgstr "Pobliskie urządzenia"
+
+#: ../qml/components/DeviceList.qml:32
+msgctxt "DeviceList|"
+msgid "Searching…"
+msgstr "Wyszukiwanie…"
+
+#: ../qml/components/DeviceList.qml:32
+msgctxt "DeviceList|"
+msgid "Refresh"
+msgstr "Odśwież"
+
+#: ../qml/components/DeviceList.qml:66
+msgctxt "DeviceList|"
+msgid "Apple device"
+msgstr "Urządzenie Apple"
+
+#: ../qml/components/DeviceList.qml:76
+msgctxt "DeviceList|"
+msgid "Available via AirDrop"
+msgstr "Dostępne przez AirDrop"
+
+#: ../qml/components/DeviceList.qml:85
+msgctxt "DeviceList|"
+msgid "Send"
+msgstr "Wyślij"
+
+#: ../qml/components/DeviceList.qml:85
+msgctxt "DeviceList|"
+msgid "Choose files…"
+msgstr "Wybierz pliki…"
+
+#: ../qml/components/DeviceList.qml:100
+msgctxt "DeviceList|"
+msgid "Searching for nearby devices…"
+msgstr "Wyszukiwanie pobliskich urządzeń…"
+
+#: ../qml/components/DeviceList.qml:100
+msgctxt "DeviceList|"
+msgid "No devices found"
+msgstr "Nie znaleziono urządzeń"
+
+#: ../qml/components/DeviceList.qml:101
+msgctxt "DeviceList|"
+msgid ""
+"On your iPhone or Mac, keep the device unlocked and set AirDrop to Everyone "
+"for 10 Minutes."
+msgstr "Odblokuj iPhone'a lub Maca i ustaw AirDrop na „Wszyscy przez 10 minut”."
+
+#: ../qml/components/DeviceList.qml:104
+msgctxt "DeviceList|"
+msgid "Search again"
+msgstr "Szukaj ponownie"
+
+#: ../qml/pages/DiagnosticsPage.qml:15
+msgctxt "DiagnosticsPage|"
+msgid "Diagnostics"
+msgstr "Diagnostyka"
+
+#: ../qml/pages/DiagnosticsPage.qml:25
+msgctxt "DiagnosticsPage|"
+msgid "Checking…"
+msgstr "Sprawdzanie…"
+
+#: ../qml/pages/DiagnosticsPage.qml:25
+msgctxt "DiagnosticsPage|"
+msgid "Re-check hardware"
+msgstr "Sprawdź sprzęt ponownie"
+
+#: ../qml/pages/DiagnosticsPage.qml:45
+msgctxt "DiagnosticsPage|"
+msgid "Wireless adapter & Owly"
+msgstr "Karta sieci bezprzewodowej i Owly"
+
+#: ../qml/pages/DiagnosticsPage.qml:49
+msgctxt "DiagnosticsPage|"
+msgid "Owly status:"
+msgstr "Stan Owly:"
+
+#: ../qml/pages/DiagnosticsPage.qml:51
+msgctxt "DiagnosticsPage|"
+msgid "Ready"
+msgstr "Gotowe"
+
+#: ../qml/pages/DiagnosticsPage.qml:51
+msgctxt "DiagnosticsPage|"
+msgid "Attention needed"
+msgstr "Wymaga uwagi"
+
+#: ../qml/pages/DiagnosticsPage.qml:52
+msgctxt "DiagnosticsPage|"
+msgid "Not probed yet"
+msgstr "Jeszcze nie sprawdzono"
+
+#: ../qml/pages/DiagnosticsPage.qml:56
+msgctxt "DiagnosticsPage|"
+msgid "Owly version:"
+msgstr "Wersja Owly:"
+
+#: ../qml/pages/DiagnosticsPage.qml:57 ../qml/pages/DiagnosticsPage.qml:64
+#: ../qml/pages/DiagnosticsPage.qml:71
+msgctxt "DiagnosticsPage|"
+msgid "Unavailable"
+msgstr "Niedostępne"
+
+#: ../qml/pages/DiagnosticsPage.qml:61
+msgctxt "DiagnosticsPage|"
+msgid "Station & driver:"
+msgstr "Interfejs i sterownik:"
+
+#: ../qml/pages/DiagnosticsPage.qml:63
+msgctxt "DiagnosticsPage|"
+msgid "%1 (%2)"
+msgstr "%1 (%2)"
+
+#: ../qml/pages/DiagnosticsPage.qml:63
+msgctxt "DiagnosticsPage|"
+msgid "unknown"
+msgstr "nieznany"
+
+#: ../qml/pages/DiagnosticsPage.qml:68
+msgctxt "DiagnosticsPage|"
+msgid "Radio mode:"
+msgstr "Tryb radia:"
+
+#: ../qml/pages/DiagnosticsPage.qml:70
+msgctxt "DiagnosticsPage|"
+msgid "%1 · channel %2"
+msgstr "%1 · kanał %2"
+
+#: ../qml/pages/DiagnosticsPage.qml:75
+msgctxt "DiagnosticsPage|"
+msgid "Receiver & discovery:"
+msgstr "Odbiornik i wykrywanie:"
+
+#: ../qml/pages/DiagnosticsPage.qml:77
+msgctxt "DiagnosticsPage|"
+msgid "Active · searching"
+msgstr "Aktywny · wyszukiwanie"
+
+#: ../qml/pages/DiagnosticsPage.qml:77
+msgctxt "DiagnosticsPage|"
+msgid "Active · listening"
+msgstr "Aktywny · nasłuchiwanie"
+
+#: ../qml/pages/DiagnosticsPage.qml:78
+msgctxt "DiagnosticsPage|"
+msgid "Off"
+msgstr "Wyłączony"
+
+#: ../qml/pages/DiagnosticsPage.qml:86
+msgctxt "DiagnosticsPage|"
+msgid ""
+"Exclusive mode temporarily disconnects normal Wi-Fi on single-radio adapters "
+"while AirDrop is active. UFW must allow TCP port 8771 from fe80::/10 on "
+"awdl0 for incoming offers."
+msgstr "Tryb wyłączny tymczasowo rozłącza zwykłe Wi-Fi na kartach z jednym radiem podczas działania AirDrop. Zapora UFW musi zezwalać na port TCP 8771 z fe80::/10 na awdl0."
+
+#: ../qml/pages/DiagnosticsPage.qml:99
+msgctxt "DiagnosticsPage|"
+msgid "Sanitized session diagnostics"
+msgstr "Zanonimizowana diagnostyka sesji"
+
+#: ../qml/pages/DiagnosticsPage.qml:107
+msgctxt "DiagnosticsPage|"
+msgid "Device names, IPv6 addresses, filenames, and paths are excluded."
+msgstr "Nazwy urządzeń, adresy IPv6, nazwy plików i ścieżki są pomijane."
+
+#: ../qml/pages/DiagnosticsPage.qml:119
+msgctxt "DiagnosticsPage|"
+msgid "No backend session diagnostics recorded yet."
+msgstr "Nie zarejestrowano jeszcze diagnostyki sesji backendu."
+
+#: ../qml/pages/DiagnosticsPage.qml:126
+msgctxt "DiagnosticsPage|"
+msgid "Copy diagnostics"
+msgstr "Kopiuj diagnostykę"
+
+#: ../qml/components/DiscoveryRadar.qml:113
+#: ../qml/components/DiscoveryRadar.qml:145
+msgctxt "DiscoveryRadar|"
+msgid "Apple device"
+msgstr "Urządzenie Apple"
+
+#: ../qml/components/FileDropArea.qml:66
+msgctxt "FileDropArea|"
+msgid "Drop files to stage them"
+msgstr "Upuść pliki, aby je przygotować"
+
+#: ../qml/components/FileDropArea.qml:66
+msgctxt "FileDropArea|"
+msgid "Drag files here to share"
+msgstr "Przeciągnij pliki tutaj, aby je udostępnić"
+
+#: ../qml/components/FileDropArea.qml:73
+msgctxt "FileDropArea|"
+msgid "Files are staged first and only sent after you choose a device."
+msgstr "Pliki są najpierw przygotowywane i wysyłane dopiero po wybraniu urządzenia."
+
+#: ../qml/components/FileDropArea.qml:81
+msgctxt "FileDropArea|"
+msgid "Select files…"
+msgstr "Wybierz pliki…"
+
+#: ../qml/components/IncomingOfferCard.qml:17
+msgctxt "IncomingOfferCard|"
+msgid "Unknown sender"
+msgstr "Nieznany nadawca"
+
+#: ../qml/components/IncomingOfferCard.qml:63
+msgctxt "IncomingOfferCard|"
+msgid "Simulated offer from %1"
+msgstr "Symulowana oferta od %1"
+
+#: ../qml/components/IncomingOfferCard.qml:64
+msgctxt "IncomingOfferCard|"
+msgid "Incoming AirDrop from %1"
+msgstr "Przychodząca oferta AirDrop od %1"
+
+#: ../qml/components/IncomingOfferCard.qml:76
+msgctxt "IncomingOfferCard|"
+msgid "%n file(s)"
+msgid_plural "%n file(s)"
+msgstr[0] "%n plik"
+msgstr[1] "%n pliki"
+msgstr[2] "%n plików"
+
+#: ../qml/components/IncomingOfferCard.qml:77
+#, qt-format
+msgctxt "IncomingOfferCard|"
+msgid "%n link(s)"
+msgid_plural "%n link(s)"
+msgstr[0] "%n odnośnik"
+msgstr[1] "%n odnośniki"
+msgstr[2] "%n odnośników"
+
+#: ../qml/components/IncomingOfferCard.qml:77
+msgctxt "IncomingOfferCard|"
+msgid "AirDrop offer"
+msgstr "Oferta AirDrop"
+
+#: ../qml/components/IncomingOfferCard.qml:79
+msgctxt "IncomingOfferCard|"
+msgid "%1 · %2"
+msgstr "%1 · %2"
+
+#: ../qml/components/IncomingOfferCard.qml:102
+msgctxt "IncomingOfferCard|"
+msgid "%1 — %2"
+msgstr "%1 — %2"
+
+#: ../qml/components/IncomingOfferCard.qml:132
+#, qt-format
+msgctxt "IncomingOfferCard|"
+msgid "Authorization window: %1 s"
+msgstr "Okno akceptacji: %1 s"
+
+#: ../qml/components/IncomingOfferCard.qml:142
+msgctxt "IncomingOfferCard|"
+msgid "Decline"
+msgstr "Odrzuć"
+
+#: ../qml/components/IncomingOfferCard.qml:144
+msgctxt "IncomingOfferCard|"
+msgid "Decline incoming transfer from %1"
+msgstr "Odrzuć transfer przychodzący od %1"
+
+#: ../qml/components/IncomingOfferCard.qml:150
+msgctxt "IncomingOfferCard|"
+msgid "Accept"
+msgstr "Akceptuj"
+
+#: ../qml/components/IncomingOfferCard.qml:152
+msgctxt "IncomingOfferCard|"
+msgid "Accept incoming transfer from %1"
+msgstr "Zaakceptuj transfer przychodzący od %1"
+
+#: ../src/platform/notifications.cpp:149
 #, qt-format
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Incoming AirDrop offer from %1"
 msgstr "Przychodząca oferta AirDrop od %1"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:144
+#: ../src/platform/notifications.cpp:154
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Shared link"
 msgstr "Udostępniony odnośnik"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:151
+#: ../src/platform/notifications.cpp:161
 msgctxt "KDrop::Platform::Notifications|"
 msgid "File name unavailable"
 msgstr "Nazwa pliku niedostępna"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:152
+#: ../src/platform/notifications.cpp:162
 #, qt-format
 msgctxt "KDrop::Platform::Notifications|"
 msgid "%1 (%2)"
 msgstr "%1 (%2)"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:155
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:202
+#: ../src/platform/notifications.cpp:165 ../src/platform/notifications.cpp:212
 #, qt-format
 msgctxt "KDrop::Platform::Notifications|"
 msgid "and %1 more files"
 msgstr "i jeszcze %1 plików"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:161
+#: ../src/platform/notifications.cpp:171
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Accept"
 msgstr "Akceptuj"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:162
+#: ../src/platform/notifications.cpp:172
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Decline"
 msgstr "Odrzuć"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:197
+#: ../src/platform/notifications.cpp:207
 msgctxt "KDrop::Platform::Notifications|"
 msgid "AirDrop transfer complete"
 msgstr "Transfer AirDrop zakończony"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:207
+#: ../src/platform/notifications.cpp:216
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Open files"
 msgstr "Otwórz pliki"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:207
+#: ../src/platform/notifications.cpp:216
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Open file"
 msgstr "Otwórz plik"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:208
+#: ../src/platform/notifications.cpp:217
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Open containing folder"
 msgstr "Otwórz folder zawierający plik"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:224
+#: ../src/platform/notifications.cpp:233
 msgctxt "KDrop::Platform::Notifications|"
 msgid "AirDrop transfer failed"
 msgstr "Transfer AirDrop nie powiódł się"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/singleinstance.cpp:59
+#: ../src/platform/singleinstance.cpp:59
 msgctxt "KDrop::Platform::SingleInstance|"
 msgid "Could not find a private runtime directory for single-instance IPC."
 msgstr ""
 "Nie znaleziono prywatnego katalogu uruchomieniowego dla komunikacji "
 "pojedynczej instancji."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/singleinstance.cpp:65
+#: ../src/platform/singleinstance.cpp:65
 msgctxt "KDrop::Platform::SingleInstance|"
 msgid ""
 "KDrop is already running, but its local IPC endpoint did not accept the "
 "request."
 msgstr "KDrop jest już uruchomiony, ale lokalny punkt IPC nie przyjął żądania."
 
-#: src/platform/systemtray.cpp
-msgctxt "KDrop::Platform::SystemTray|"
-msgid "Retry radio cleanup"
-msgstr "Ponów próbę zwolnienia radia"
-
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:24
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:26
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:155
+#: ../src/platform/systemtray.cpp:23 ../src/platform/systemtray.cpp:25
+#: ../src/platform/systemtray.cpp:150
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "KDrop"
 msgstr "KDrop"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:26
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:148
+#: ../src/platform/systemtray.cpp:25 ../src/platform/systemtray.cpp:142
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "AirDrop sharing is off"
 msgstr "Udostępnianie AirDrop jest wyłączone"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:30
+#: ../src/platform/systemtray.cpp:30
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Open KDrop"
 msgstr "Otwórz KDrop"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:31
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:80
+#: ../src/platform/systemtray.cpp:31 ../src/platform/systemtray.cpp:79
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Enable AirDrop"
 msgstr "Włącz AirDrop"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:35
+#: ../src/platform/systemtray.cpp:35
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Visibility duration"
 msgstr "Czas widoczności"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:39
+#: ../src/platform/systemtray.cpp:39
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "10 minutes"
 msgstr "10 minut"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:39
+#: ../src/platform/systemtray.cpp:39
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "30 minutes"
 msgstr "30 minut"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:39
+#: ../src/platform/systemtray.cpp:39
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Until disabled"
 msgstr "Do wyłączenia"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:52
+#: ../src/platform/systemtray.cpp:52
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Send files…"
 msgstr "Wyślij pliki…"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:53
+#: ../src/platform/systemtray.cpp:53
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Open receive folder"
 msgstr "Otwórz folder odbioru"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:54
+#: ../src/platform/systemtray.cpp:54
+msgctxt "KDrop::Platform::SystemTray|"
+msgid "Transfers"
+msgstr "Transfery"
+
+#: ../src/platform/systemtray.cpp:55
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Settings"
 msgstr "Ustawienia"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:56
+#: ../src/platform/systemtray.cpp:57
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Quit"
 msgstr "Zakończ"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:79
+#: ../src/platform/systemtray.cpp:77
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Stop mock session"
 msgstr "Zatrzymaj sesję testową"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:79
+#: ../src/platform/systemtray.cpp:77
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Disable AirDrop"
 msgstr "Wyłącz AirDrop"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:80
+#: ../src/platform/systemtray.cpp:78
+msgctxt "KDrop::Platform::SystemTray|"
+msgid "Retry radio cleanup"
+msgstr "Ponów próbę zwolnienia radia"
+
+#: ../src/platform/systemtray.cpp:79
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Start mock session"
 msgstr "Uruchom sesję testową"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:144
+#: ../src/platform/systemtray.cpp:138
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Starting AirDrop"
 msgstr "Uruchamianie AirDrop"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:145
+#: ../src/platform/systemtray.cpp:139
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Searching for devices"
 msgstr "Wyszukiwanie urządzeń"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:146
+#: ../src/platform/systemtray.cpp:140
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Sending files"
 msgstr "Wysyłanie plików"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:147
+#: ../src/platform/systemtray.cpp:141
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Mock sharing session active"
 msgstr "Testowa sesja udostępniania jest aktywna"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:147
+#: ../src/platform/systemtray.cpp:141
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Visible to nearby Apple devices"
 msgstr "Widoczne dla pobliskich urządzeń Apple"
 
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:13
+#: ../qml/Main.qml:14
 msgctxt "Main|"
 msgid "KDrop"
 msgstr "KDrop"
 
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:39
+#: ../qml/Main.qml:40
 msgctxt "Main|"
 msgid "Size unavailable"
 msgstr "Rozmiar niedostępny"
 
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:48
+#: ../qml/Main.qml:49
 #, qt-format
 msgctxt "Main|"
 msgid "%1 %2"
 msgstr "%1 %2"
 
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:55
-msgctxt "Main|"
-msgid "Waiting for your approval"
-msgstr "Oczekiwanie na akceptację"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:56
-msgctxt "Main|"
-msgid "Receiving"
-msgstr "Odbieranie"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:57
-msgctxt "Main|"
-msgid "Sending"
-msgstr "Wysyłanie"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:58
-msgctxt "Main|"
-msgid "Transferring"
-msgstr "Przesyłanie"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:59
-msgctxt "Main|"
-msgid "Simulated completion; no physical transfer"
-msgstr "Symulacja zakończona; nie wykonano rzeczywistego transferu"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:59
-msgctxt "Main|"
-msgid "Completed"
-msgstr "Zakończono"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:60
-msgctxt "Main|"
-msgid "Declined"
-msgstr "Odrzucono"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:61
-msgctxt "Main|"
-msgid "Sender withdrew the offer"
-msgstr "Nadawca wycofał ofertę"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:62
-msgctxt "Main|"
-msgid "Declined or expired"
-msgstr "Odrzucono lub wygasła"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:63
-msgctxt "Main|"
-msgid "Cancelled"
-msgstr "Anulowano"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:64
-msgctxt "Main|"
-msgid "Failed"
-msgstr "Niepowodzenie"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:65
-msgctxt "Main|"
-msgid "Interrupted when KDrop closed"
-msgstr "Przerwano po zamknięciu KDrop"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:66
-msgctxt "Main|"
-msgid "Status unavailable"
-msgstr "Stan niedostępny"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:68
-#, qt-format
-msgctxt "Main|"
-msgid "Simulated: %1"
-msgstr "Symulacja: %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:74
-#, qt-format
-msgctxt "Main|"
-msgid "%1 (simulated)"
-msgstr "%1 (symulacja)"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:120
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1045
-msgctxt "Main|"
-msgid "Until disabled"
-msgstr "Do wyłączenia"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:122
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1044
-msgctxt "Main|"
-msgid "30 minutes"
-msgstr "30 minut"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:123
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1043
-msgctxt "Main|"
-msgid "10 minutes"
-msgstr "10 minut"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:133
-#, qt-format
-msgctxt "Main|"
-msgid "%1 min %2 sec"
-msgstr "%1 min %2 s"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:134
-#, qt-format
-msgctxt "Main|"
-msgid "%1 sec"
-msgstr "%1 s"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:140
+#: ../qml/Main.qml:71
 msgctxt "Main|"
 msgid "Date unavailable"
 msgstr "Data niedostępna"
 
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:159
-msgctxt "Main|"
-msgid "AirDrop"
-msgstr "AirDrop"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:173
-msgctxt "Main|"
-msgid "Send and receive with Apple devices"
-msgstr "Wysyłaj i odbieraj pliki z urządzeniami Apple"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:182
-msgctxt "Main|"
-msgid ""
-"KDrop is in early development. Check your wireless adapter before using "
-"AirDrop features."
-msgstr ""
-"KDrop jest we wczesnej fazie rozwoju. Przed użyciem AirDrop sprawdź kartę "
-"sieci bezprzewodowej."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:189
-msgctxt "Main|"
-msgid ""
-"Drop files here to stage them for a simulated send. Choose a demo device "
-"after discovery."
-msgstr ""
-"Upuść pliki, aby przygotować symulowane wysyłanie. Po wyszukiwaniu wybierz "
-"urządzenie demonstracyjne."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:190
-msgctxt "Main|"
-msgid ""
-"Drop files here to stage them for sending. Choose a nearby device after "
-"discovery."
-msgstr ""
-"Upuść pliki, aby przygotować je do wysłania. Po wyszukiwaniu wybierz "
-"pobliskie urządzenie."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:193
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1006
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1016
-msgctxt "Main|"
-msgid "Settings"
-msgstr "Ustawienia"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:204
-msgctxt "Main|"
-msgid ""
-"Mock mode is active. The diagnostic values are sample data; no wireless "
-"hardware was inspected or changed."
-msgstr ""
-"Tryb mock jest aktywny. Dane diagnostyczne są przykładowe; nie sprawdzono "
-"ani nie zmieniono sprzętu bezprzewodowego."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:211
-msgctxt "Main|"
-msgid ""
-"Simulation mode: devices, offers, and transfer activity are simulated. No "
-"physical radio is used, no files are sent or received, and a simulated "
-"completion does not mean an AirDrop transfer finished."
-msgstr ""
-"Tryb symulacji: urządzenia, oferty i transfery są symulowane. Radio nie jest "
-"używane, pliki nie są wysyłane ani odbierane, a zakończenie symulacji nie "
-"oznacza zakończenia transferu AirDrop."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:237
-msgctxt "Main|"
-msgid "Wireless diagnostics"
-msgstr "Diagnostyka sieci bezprzewodowej"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:243
-msgctxt "Main|"
-msgid ""
-"This check only reads Owly's hardware report. It does not start or stop the "
-"radio."
-msgstr ""
-"To sprawdzenie odczytuje wyłącznie raport sprzętowy Owly. Nie uruchamia ani "
-"nie zatrzymuje radia."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:247
-msgctxt "Main|"
-msgid "Checking…"
-msgstr "Sprawdzanie…"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:247
-msgctxt "Main|"
-msgid "Check"
-msgstr "Sprawdź"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:272
-msgctxt "Main|"
-msgid ""
-"No diagnostic report yet. Choose Check to read the current adapter and "
-"driver capabilities."
-msgstr ""
-"Brak raportu diagnostycznego. Wybierz „Sprawdź”, aby odczytać bieżące "
-"możliwości karty i sterownika."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:284
-msgctxt "Main|"
-msgid "Wireless adapter"
-msgstr "Karta sieci bezprzewodowej"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:285
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:290
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:295
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:300
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:305
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:310
-msgctxt "Main|"
-msgid "Not reported"
-msgstr "Brak informacji"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:289
-msgctxt "Main|"
-msgid "Device identifier"
-msgstr "Identyfikator urządzenia"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:294
-msgctxt "Main|"
-msgid "Radio mode"
-msgstr "Tryb radia"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:299
-msgctxt "Main|"
-msgid "Driver profile"
-msgstr "Profil sterownika"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:304
-msgctxt "Main|"
-msgid "Wireless interface"
-msgstr "Interfejs bezprzewodowy"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:309
-msgctxt "Main|"
-msgid "AWDL channel"
-msgstr "Kanał AWDL"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:318
-msgctxt "Main|"
-msgid ""
-"Owly did not identify supported wireless hardware. Review the notices below."
-msgstr ""
-"Owly nie wykrył obsługiwanego sprzętu bezprzewodowego. Zapoznaj się z "
-"poniższymi komunikatami."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:324
-msgctxt "Main|"
-msgid ""
-"Exclusive radio mode can disconnect normal Wi-Fi while an AirDrop session is "
-"active. KDrop has not started a session."
-msgstr ""
-"Wyłączny tryb radia może rozłączyć zwykłe Wi-Fi podczas sesji AirDrop. KDrop "
-"nie uruchomił sesji."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:335
-msgctxt "Main|"
-msgid "Owly notices"
-msgstr "Komunikaty Owly"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:368
-msgctxt "Main|"
-msgid "AirDrop session"
-msgstr "Sesja AirDrop"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:370
-msgctxt "Main|"
-msgid "Stop AirDrop"
-msgstr "Zatrzymaj AirDrop"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:371
-msgctxt "Main|"
-msgid "Starting…"
-msgstr "Uruchamianie…"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:372
-msgctxt "Main|"
-msgid "Start AirDrop"
-msgstr "Uruchom AirDrop"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:373
-msgctxt "Main|"
-msgid "Connecting…"
-msgstr "Łączenie…"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:380
-msgctxt "Main|"
-msgid "Stop the AirDrop session"
-msgstr "Zatrzymaj sesję AirDrop"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:381
-msgctxt "Main|"
-msgid "Starting the AirDrop radio"
-msgstr "Uruchamianie radia AirDrop"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:382
-msgctxt "Main|"
-msgid "Connecting to the Owly backend"
-msgstr "Łączenie z backendem Owly"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:383
-msgctxt "Main|"
-msgid "Start an AirDrop session"
-msgstr "Uruchom sesję AirDrop"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:397
-msgctxt "Main|"
-msgid ""
-"Starting activates the adapter for AirDrop. KDrop will ask again before "
-"using exclusive or unknown radio mode."
-msgstr ""
-"Uruchomienie aktywuje kartę dla AirDrop. KDrop zapyta ponownie przed użyciem "
-"wyłącznego lub nieznanego trybu radia."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:409
-#, qt-format
-msgctxt "Main|"
-msgid ""
-"Owly reports %1 mode. Starting can disconnect normal Wi-Fi. Continue only if "
-"you accept that impact."
-msgstr ""
-"Owly zgłasza tryb %1. Uruchomienie może rozłączyć zwykłe Wi-Fi. Kontynuuj "
-"tylko, jeśli akceptujesz ten skutek."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:412
-msgctxt "Main|"
-msgid "Start anyway"
-msgstr "Uruchom mimo to"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:417
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:655
-msgctxt "Main|"
-msgid "Cancel"
-msgstr "Anuluj"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:431
-msgctxt "Main|"
-msgid "Retry backend connection"
-msgstr "Ponów połączenie z backendem"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:441
-msgctxt "Main|"
-msgid "Nearby devices"
-msgstr "Pobliskie urządzenia"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:444
-msgctxt "Main|"
-msgid "Searching…"
-msgstr "Wyszukiwanie…"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:444
-msgctxt "Main|"
-msgid "Find devices"
-msgstr "Znajdź urządzenia"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:459
-msgctxt "Main|"
-msgid "Session settings"
-msgstr "Ustawienia sesji"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:465
-#, qt-format
-msgctxt "Main|"
-msgid "Default visibility duration: %1"
-msgstr "Domyślny czas widoczności: %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:469
-msgctxt "Main|"
-msgid "Configure"
-msgstr "Konfiguruj"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:479
-msgctxt "Main|"
-msgid ""
-"AirDrop is off. Choose Start AirDrop to become visible using this duration; "
-"changing settings will not start the radio."
-msgstr ""
-"AirDrop jest wyłączony. Wybierz „Uruchom AirDrop”, aby stać się widocznym "
-"przez ten czas; zmiana ustawień nie uruchomi radia."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:485
-msgctxt "Main|"
-msgid "Timed visibility is starting…"
-msgstr "Uruchamianie czasowej widoczności…"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:486
-#, qt-format
-msgctxt "Main|"
-msgid "Visible for %1"
-msgstr "Widoczność przez %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:488
-msgctxt "Main|"
-msgid "Timed AirDrop visibility is starting"
-msgstr "Uruchamianie czasowej widoczności AirDrop"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:489
-#, qt-format
-msgctxt "Main|"
-msgid "AirDrop visibility ends in %1"
-msgstr "Widoczność AirDrop zakończy się za %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:494
-msgctxt "Main|"
-msgid "Visible until you stop AirDrop."
-msgstr "Widoczność będzie aktywna do zatrzymania AirDrop."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:499
-msgctxt "Main|"
-msgid "Current state: Off"
-msgstr "Bieżący stan: wyłączone"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:505
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1249
-msgctxt "Main|"
-msgid "Choose the receive folder"
-msgstr "Wybierz folder odbioru"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:513
-#, qt-format
-msgctxt "Main|"
-msgid "Receive folder: %1"
-msgstr "Folder odbioru: %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:516
-msgctxt "Main|"
-msgid "Change…"
-msgstr "Zmień…"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:528
-msgctxt "Main|"
-msgid ""
-"Stop AirDrop before changing the receive folder. This choice is saved for "
-"the next session."
-msgstr ""
-"Zatrzymaj AirDrop przed zmianą folderu odbioru. Wybór zostanie zapisany dla "
-"następnej sesji."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:538
-msgctxt "Main|"
-msgid "Looking for simulated devices…"
-msgstr "Wyszukiwanie urządzeń w symulacji…"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:538
-msgctxt "Main|"
-msgid "Looking for nearby AirDrop devices…"
-msgstr "Wyszukiwanie pobliskich urządzeń AirDrop…"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:539
-msgctxt "Main|"
-msgid ""
-"No simulated devices yet. Choose Find devices to run a sample discovery."
-msgstr ""
-"Brak urządzeń w symulacji. Wybierz „Znajdź urządzenia”, aby uruchomić "
-"przykładowe wyszukiwanie."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:540
-msgctxt "Main|"
-msgid "No nearby devices yet. Choose Find devices to search for 20 seconds."
-msgstr ""
-"Nie znaleziono jeszcze urządzeń. Wybierz „Znajdź urządzenia”, aby wyszukiwać "
-"przez 20 sekund."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:553
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:560
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:561
-msgctxt "Main|"
-msgid "Apple device"
-msgstr "Urządzenie Apple"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:557
-msgctxt "Main|"
-msgid "Send selected files"
-msgstr "Wyślij wybrane pliki"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:557
-msgctxt "Main|"
-msgid "Choose files"
-msgstr "Wybierz pliki"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:560
-#, qt-format
-msgctxt "Main|"
-msgid "Send selected files to %1"
-msgstr "Wyślij wybrane pliki do %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:561
-#, qt-format
-msgctxt "Main|"
-msgid "Choose files to send to %1"
-msgstr "Wybierz pliki do wysłania do %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:582
-msgctxt "Main|"
-msgid ""
-"Simulated incoming offers do not save files. Review each offer before "
-"accepting it. This build uses Everyone visibility; Contacts Only is not "
-"available."
-msgstr ""
-"Symulowane oferty przychodzące nie zapisują plików. Sprawdź każdą ofertę "
-"przed jej zaakceptowaniem. Ta wersja używa widoczności dla wszystkich; tryb "
-"tylko dla kontaktów jest niedostępny."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:583
-msgctxt "Main|"
-msgid ""
-"Incoming files are saved in the selected folder. Review each offer before "
-"accepting it. This build uses Everyone visibility; Contacts Only is not "
-"available. The folder choice is saved for future sessions."
-msgstr ""
-"Pliki przychodzące są zapisywane w wybranym folderze. Sprawdź każdą ofertę "
-"przed zaakceptowaniem. Ta wersja udostępnia AirDrop wszystkim; tryb tylko "
-"dla kontaktów jest niedostępny. Folder zostanie zapamiętany."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:590
-#, qt-format
-msgctxt "Main|"
-msgid ""
-"%n file(s) were selected from another app. Start a simulated session, then "
-"choose a demo device below to preview a send. No file will be read or sent."
-msgid_plural ""
-"%n file(s) were selected from another app. Start a simulated session, then "
-"choose a demo device below to preview a send. No file will be read or sent."
-msgstr[0] ""
-"Wybrano %n plik w innej aplikacji. Uruchom sesję symulowaną i wybierz "
-"poniżej urządzenie demonstracyjne, aby wyświetlić podgląd wysyłania. Żaden "
-"plik nie zostanie odczytany ani wysłany."
-msgstr[1] ""
-"Wybrano %n pliki w innej aplikacji. Uruchom sesję symulowaną i wybierz "
-"poniżej urządzenie demonstracyjne, aby wyświetlić podgląd wysyłania. Żaden "
-"plik nie zostanie odczytany ani wysłany."
-msgstr[2] ""
-"Wybrano %n plików w innej aplikacji. Uruchom sesję symulowaną i wybierz "
-"poniżej urządzenie demonstracyjne, aby wyświetlić podgląd wysyłania. Żaden "
-"plik nie zostanie odczytany ani wysłany."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:591
-#, qt-format
-msgctxt "Main|"
-msgid ""
-"%n file(s) were selected from another app. Start an AirDrop session, then "
-"choose a nearby device below to send them. KDrop will not start the radio "
-"automatically."
-msgid_plural ""
-"%n file(s) were selected from another app. Start an AirDrop session, then "
-"choose a nearby device below to send them. KDrop will not start the radio "
-"automatically."
-msgstr[0] ""
-"Wybrano %n plik w innej aplikacji. Uruchom sesję AirDrop i wybierz poniżej "
-"pobliskie urządzenie, aby go wysłać. KDrop nie uruchomi radia automatycznie."
-msgstr[1] ""
-"Wybrano %n pliki w innej aplikacji. Uruchom sesję AirDrop i wybierz poniżej "
-"pobliskie urządzenie, aby je wysłać. KDrop nie uruchomi radia automatycznie."
-msgstr[2] ""
-"Wybrano %n plików w innej aplikacji. Uruchom sesję AirDrop i wybierz poniżej "
-"pobliskie urządzenie, aby je wysłać. KDrop nie uruchomi radia automatycznie."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:594
-msgctxt "Main|"
-msgid "Clear selection"
-msgstr "Wyczyść wybór"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:604
-msgctxt "Main|"
-msgid "Current transfers"
-msgstr "Bieżące transfery"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:613
-#, qt-format
-msgctxt "Main|"
-msgid "Incoming transfer from %1, %2"
-msgstr "Transfer przychodzący od %1, %2"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:613
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:625
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:626
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:643
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:650
-msgctxt "Main|"
-msgid "unknown sender"
-msgstr "nieznany nadawca"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:614
-#, qt-format
-msgctxt "Main|"
-msgid "Outgoing transfer to %1, %2"
-msgstr "Transfer wychodzący do %1, %2"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:614
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:628
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:629
-msgctxt "Main|"
-msgid "device"
-msgstr "urządzenie"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:625
-#, qt-format
-msgctxt "Main|"
-msgid "Simulated incoming offer from %1"
-msgstr "Symulowana oferta przychodząca od %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:626
-#, qt-format
-msgctxt "Main|"
-msgid "Incoming offer from %1"
-msgstr "Oferta przychodząca od %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:628
-#, qt-format
-msgctxt "Main|"
-msgid "Simulated send to %1"
-msgstr "Symulowane wysyłanie do %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:629
-#, qt-format
-msgctxt "Main|"
-msgid "Sending to %1"
-msgstr "Wysyłanie do %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:641
-msgctxt "Main|"
-msgid "Accept"
-msgstr "Akceptuj"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:643
-#, qt-format
-msgctxt "Main|"
-msgid "Accept incoming transfer from %1"
-msgstr "Zaakceptuj transfer przychodzący od %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:648
-msgctxt "Main|"
-msgid "Decline"
-msgstr "Odrzuć"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:650
-#, qt-format
-msgctxt "Main|"
-msgid "Decline incoming transfer from %1"
-msgstr "Odrzuć transfer przychodzący od %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:675
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:958
-#, qt-format
-msgctxt "Main|"
-msgid "%1 — %2"
-msgstr "%1 — %2"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:686
-msgctxt "Main|"
-msgid "Link offer"
-msgstr "Oferta łącza"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:707
-msgctxt "Main|"
-msgid "Offer details are unavailable. Accept only if you recognize the sender."
-msgstr ""
-"Szczegóły oferty są niedostępne. Zaakceptuj ją tylko, jeśli rozpoznajesz "
-"nadawcę."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:715
-#, qt-format
-msgctxt "Main|"
-msgid "Owly gives this request an authorization window of %1 seconds."
-msgstr "Owly daje %1 sekund na autoryzację tego żądania."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:728
-msgctxt "Main|"
-msgid "Receiving file transfer; progress is unavailable from Owly"
-msgstr "Odbieranie plików; Owly nie udostępnia postępu"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:729
-msgctxt "Main|"
-msgid "Sending transfer; progress counts compressed archive bytes"
-msgstr "Wysyłanie; postęp zlicza bajty skompresowanego archiwum"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:738
-msgctxt "Main|"
-msgid ""
-"This simulated indicator does not represent a real file transfer or receive "
-"progress."
-msgstr ""
-"Ten wskaźnik symulacji nie pokazuje rzeczywistego transferu ani postępu "
-"odbierania."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:739
-msgctxt "Main|"
-msgid ""
-"Owly does not report receive progress. The indicator shows that the transfer "
-"is active, not how much is complete."
-msgstr ""
-"Owly nie raportuje postępu odbierania. Wskaźnik pokazuje aktywny transfer, a "
-"nie stopień jego ukończenia."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:746
-#, qt-format
-msgctxt "Main|"
-msgid "Simulated progress: %1 of %2 compressed archive bytes."
-msgstr "Postęp symulacji: %1 z %2 bajtów skompresowanego archiwum."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:749
-#, qt-format
-msgctxt "Main|"
-msgid "Sent %1 of %2 compressed archive bytes."
-msgstr "Wysłano %1 z %2 bajtów skompresowanego archiwum."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:761
-msgctxt "Main|"
-msgid "No active transfers."
-msgstr "Brak aktywnych transferów."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:776
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:847
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:861
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1167
-msgctxt "Main|"
-msgid "Transfer history"
-msgstr "Historia transferów"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:780
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:865
-#, qt-format
-msgctxt "Main|"
-msgid "%n saved record(s)"
-msgid_plural "%n saved record(s)"
-msgstr[0] "Zapisano %n wpis"
-msgstr[1] "Zapisano %n wpisy"
-msgstr[2] "Zapisano %n wpisów"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:785
-msgctxt "Main|"
-msgid "View history"
-msgstr "Wyświetl historię"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:798
-msgctxt "Main|"
-msgid ""
-"KDrop is independent and is not affiliated with Apple or endorsed by KDE."
-msgstr ""
-"KDrop jest niezależnym projektem, niepowiązanym z Apple ani niezatwierdzonym "
-"przez KDE."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:832
-msgctxt "Main|"
-msgid "Drop files to stage them for sending"
-msgstr "Upuść pliki, aby przygotować je do wysłania"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:836
-msgctxt "Main|"
-msgid "You will choose a device before any transfer starts."
-msgstr "Przed rozpoczęciem transferu wybierzesz urządzenie."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:870
-msgctxt "Main|"
-msgid "Open receive folder"
-msgstr "Otwórz folder odbioru"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:872
-msgctxt "Main|"
-msgid "Open the configured receive folder"
-msgstr "Otwórz skonfigurowany folder odbioru"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:876
-msgctxt "Main|"
-msgid "Clear history"
-msgstr "Wyczyść historię"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:887
-msgctxt "Main|"
-msgid "Removing history records does not delete received or sent files."
-msgstr "Usunięcie wpisów historii nie usuwa odebranych ani wysłanych plików."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:895
-msgctxt "Main|"
-msgid "No transfer history yet."
-msgstr "Historia transferów jest pusta."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:904
-#, qt-format
-msgctxt "Main|"
-msgid "%1 transfer with %2, %3"
-msgstr "Transfer %1 z %2, stan: %3"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:905
-msgctxt "Main|"
-msgid "Incoming"
-msgstr "Przychodzące"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:905
-msgctxt "Main|"
-msgid "Outgoing"
-msgstr "Wychodzące"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:906
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:920
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:921
-msgctxt "Main|"
-msgid "unknown device"
-msgstr "nieznane urządzenie"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:920
-#, qt-format
-msgctxt "Main|"
-msgid "From %1"
-msgstr "Od: %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:921
-#, qt-format
-msgctxt "Main|"
-msgid "To %1"
-msgstr "Do: %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:927
-#, qt-format
-msgctxt "Main|"
-msgid "%1 · %2"
-msgstr "%1 · %2"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:933
-msgctxt "Main|"
-msgid "Remove"
-msgstr "Usuń"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:935
-msgctxt "Main|"
-msgid "Remove this history record; files will not be deleted"
-msgstr "Usuń ten wpis historii; pliki nie zostaną usunięte"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:963
-msgctxt "Main|"
-msgid "Open"
-msgstr "Otwórz"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:970
-#, qt-format
-msgctxt "Main|"
-msgid "Open received file %1"
-msgstr "Otwórz odebrany plik %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:981
-#, qt-format
-msgctxt "Main|"
-msgid "… and %n more file(s)"
-msgid_plural "… and %n more file(s)"
-msgstr[0] "… i jeszcze %n plik"
-msgstr[1] "… i jeszcze %n pliki"
-msgstr[2] "… i jeszcze %n plików"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1026
-msgctxt "Main|"
-msgid "Visibility"
-msgstr "Widoczność"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1031
-msgctxt "Main|"
-msgid ""
-"This sets the duration used when you explicitly start AirDrop. Settings "
-"never start the radio."
-msgstr ""
-"Ustawia czas widoczności po ręcznym uruchomieniu AirDrop. Zmiana ustawień "
-"nie uruchamia radia."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1037
-msgctxt "Main|"
-msgid "Default visibility duration"
-msgstr "Domyślny czas widoczności"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1048
-msgctxt "Main|"
-msgid "Default AirDrop visibility duration"
-msgstr "Domyślny czas widoczności AirDrop"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1056
-#, qt-format
-msgctxt "Main|"
-msgid "Current session ends in %1"
-msgstr "Bieżąca sesja zakończy się za %1"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1068
-msgctxt "Main|"
-msgid "Desktop integration"
-msgstr "Integracja z pulpitem"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1072
-msgctxt "Main|"
-msgid "Show desktop notifications"
-msgstr "Pokazuj powiadomienia pulpitu"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1082
-msgctxt "Main|"
-msgid "Notification preferences are not available in this build."
-msgstr "Ustawienia powiadomień są niedostępne w tej wersji."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1086
-msgctxt "Main|"
-msgid "Keep KDrop running in the system tray when the window closes"
-msgstr "Pozostaw KDrop w zasobniku systemowym po zamknięciu okna"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1096
-msgctxt "Main|"
-msgid "Close-to-tray preference is not available in this build."
-msgstr "Ustawienie minimalizacji do zasobnika jest niedostępne w tej wersji."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1100
-msgctxt "Main|"
-msgid "Start KDrop automatically when I sign in"
-msgstr "Uruchamiaj KDrop po zalogowaniu"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1109
-msgctxt "Main|"
-msgid ""
-"Autostart launches KDrop only. AirDrop stays off until you start it yourself."
-msgstr ""
-"Autostart uruchamia tylko KDrop. AirDrop pozostaje wyłączony, dopóki nie "
-"uruchomisz go ręcznie."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1116
-msgctxt "Main|"
-msgid "Autostart preference is not available in this build."
-msgstr "Ustawienie autostartu jest niedostępne w tej wersji."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1128
-msgctxt "Main|"
-msgid "Device identity"
-msgstr "Tożsamość urządzenia"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1133
-msgctxt "Main|"
-msgid ""
-"A custom display name is only offered when the selected backend supports it."
-msgstr ""
-"Własna nazwa jest dostępna tylko wtedy, gdy obsługuje ją wybrany backend."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1140
-msgctxt "Main|"
-msgid "Device display name"
-msgstr "Nazwa wyświetlana urządzenia"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1141
-msgctxt "Main|"
-msgid "AirDrop display name"
-msgstr "Nazwa AirDrop"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1149
-msgctxt "Main|"
-msgid "Display name changes apply the next time AirDrop starts."
-msgstr "Zmiany nazwy zostaną zastosowane przy następnym uruchomieniu AirDrop."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1155
-msgctxt "Main|"
-msgid "Custom display name is not supported by this backend."
-msgstr "Ten backend nie obsługuje własnej nazwy urządzenia."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1172
-msgctxt "Main|"
-msgid ""
-"Choose how many recent records to retain. Removing records never deletes "
-"files."
-msgstr ""
-"Wybierz liczbę zachowywanych ostatnich wpisów. Usuwanie wpisów nigdy nie "
-"usuwa plików."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1178
-msgctxt "Main|"
-msgid "History records to keep"
-msgstr "Liczba zachowywanych wpisów historii"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1185
-msgctxt "Main|"
-msgid "Number of transfer history records to keep"
-msgstr "Liczba wpisów historii transferów do zachowania"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1195
-msgctxt "Main|"
-msgid "Restore defaults"
-msgstr "Przywróć domyślne"
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1205
-msgctxt "Main|"
-msgid "Restoring all settings is not available in this build."
-msgstr "Przywracanie wszystkich ustawień jest niedostępne w tej wersji."
-
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1214
+#: ../qml/Main.qml:257
 msgctxt "Main|"
 msgid "Restore default settings?"
 msgstr "Przywrócić ustawienia domyślne?"
 
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1222
+#: ../qml/Main.qml:265
 msgctxt "Main|"
 msgid ""
 "This restores KDrop preferences and preserves transfer history. It does not "
 "start or stop AirDrop."
-msgstr ""
-"Przywraca ustawienia KDrop i zachowuje historię transferów. Nie uruchamia "
-"ani nie zatrzymuje AirDrop."
+msgstr "Przywraca domyślne ustawienia KDrop i zachowuje historię transferów. Nie uruchamia ani nie zatrzymuje AirDrop."
 
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1228
+#: ../qml/Main.qml:271
 msgctxt "Main|"
 msgid "Clear transfer history?"
 msgstr "Wyczyścić historię transferów?"
 
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1236
+#: ../qml/Main.qml:279
 msgctxt "Main|"
 msgid ""
 "This permanently removes the history records. Files on disk will not be "
 "changed."
-msgstr "Trwale usuwa wpisy historii. Pliki na dysku pozostaną bez zmian."
+msgstr "Trwale usuwa wpisy z historii. Pliki na dysku nie zostaną zmienione."
 
-#: ../home/emkacz/Projects/KDrop/qml/Main.qml:1242
+#: ../qml/Main.qml:285
 msgctxt "Main|"
 msgid "Choose files to send"
 msgstr "Wybierz pliki do wysłania"
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:321
+#: ../qml/Main.qml:304
+msgctxt "Main|"
+msgid "Choose the receive folder"
+msgstr "Wybierz folder odbioru"
+
+#: ../src/backend/owlycontroller.cpp:324
+msgctxt "OwlyController|"
+msgid "Backend error: startup handshake timed out."
+msgstr "Błąd backendu: przekroczono limit czasu uruchomienia."
+
+#: ../src/backend/owlycontroller.cpp:325
 msgctxt "OwlyController|"
 msgid "The Owly backend did not complete its startup handshake."
 msgstr "Backend Owly nie ukończył uzgadniania przy uruchomieniu."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:337
+#: ../src/backend/owlycontroller.cpp:341
+msgctxt "OwlyController|"
+msgid "Backend error: helper could not start."
+msgstr "Błąd backendu: nie można uruchomić procesu pomocniczego."
+
+#: ../src/backend/owlycontroller.cpp:342
 msgctxt "OwlyController|"
 msgid "Could not start the Owly backend helper. Rebuild or reinstall KDrop."
 msgstr ""
 "Nie można uruchomić pomocniczego backendu Owly. Przebuduj lub ponownie "
 "zainstaluj KDrop."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:363
+#: ../src/backend/owlycontroller.cpp:349
+msgctxt "OwlyController|"
+msgid "Backend helper exited."
+msgstr "Proces pomocniczy backendu zakończył działanie."
+
+#: ../src/backend/owlycontroller.cpp:370
+msgctxt "OwlyController|"
+msgid "Backend error: helper stopped unexpectedly."
+msgstr "Błąd backendu: proces pomocniczy zatrzymał się nieoczekiwanie."
+
+#: ../src/backend/owlycontroller.cpp:371
 msgctxt "OwlyController|"
 msgid "The Owly backend stopped unexpectedly."
 msgstr "Backend Owly nieoczekiwanie się zatrzymał."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:395
+#: ../src/backend/owlycontroller.cpp:404
 msgctxt "OwlyController|"
 msgid "KDrop settings are not in a private, user-owned location."
 msgstr ""
 "Ustawienia KDrop nie znajdują się w prywatnej lokalizacji należącej do "
 "użytkownika."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:400
+#: ../src/backend/owlycontroller.cpp:409
 msgctxt "OwlyController|"
 msgid "Could not read KDrop settings."
 msgstr "Nie można odczytać ustawień KDrop."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:446
+#: ../src/backend/owlycontroller.cpp:455
 msgctxt "OwlyController|"
 msgid "KDrop closed before this transfer finished."
 msgstr "KDrop zamknął się przed zakończeniem tego transferu."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:467
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:477
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:506
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:516
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:526
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:537
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:548
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:577
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:669
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:674
+#: ../src/backend/owlycontroller.cpp:476 ../src/backend/owlycontroller.cpp:486
+#: ../src/backend/owlycontroller.cpp:515 ../src/backend/owlycontroller.cpp:525
+#: ../src/backend/owlycontroller.cpp:535 ../src/backend/owlycontroller.cpp:546
+#: ../src/backend/owlycontroller.cpp:557 ../src/backend/owlycontroller.cpp:586
+#: ../src/backend/owlycontroller.cpp:692 ../src/backend/owlycontroller.cpp:697
 msgctxt "OwlyController|"
 msgid "Could not save private KDrop settings."
 msgstr "Nie można zapisać prywatnych ustawień KDrop."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:795
+#: ../src/backend/owlycontroller.cpp:818
 msgctxt "OwlyController|"
 msgid "KDrop stopped before this transfer finished."
 msgstr "KDrop zatrzymał się przed zakończeniem tego transferu."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:852
+#: ../src/backend/owlycontroller.cpp:875
 msgctxt "OwlyController|"
 msgid "The KDrop Owly helper is missing. Build or reinstall the application."
 msgstr ""
 "Brakuje pomocnika Owly KDrop. Zbuduj lub ponownie zainstaluj aplikację."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:891
+#: ../src/backend/owlycontroller.cpp:914
 msgctxt "OwlyController|"
 msgid "The command to the Owly backend is too large."
 msgstr "Polecenie do backendu Owly jest zbyt duże."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:899
+#: ../src/backend/owlycontroller.cpp:922
 msgctxt "OwlyController|"
 msgid "Could not send a command to the Owly backend."
 msgstr "Nie można wysłać polecenia do backendu Owly."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:923
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:932
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:948
+#: ../src/backend/owlycontroller.cpp:946 ../src/backend/owlycontroller.cpp:955
+#: ../src/backend/owlycontroller.cpp:971
 msgctxt "OwlyController|"
 msgid "The Owly backend sent an oversized message."
 msgstr "Backend Owly wysłał zbyt dużą wiadomość."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:941
+#: ../src/backend/owlycontroller.cpp:964
 msgctxt "OwlyController|"
 msgid "The Owly backend sent invalid JSON."
 msgstr "Backend Owly wysłał nieprawidłowe dane JSON."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:958
+#: ../src/backend/owlycontroller.cpp:981
 msgctxt "OwlyController|"
 msgid "The Owly backend protocol version is not supported."
 msgstr "Wersja protokołu backendu Owly nie jest obsługiwana."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:969
+#: ../src/backend/owlycontroller.cpp:998
+msgctxt "OwlyController|"
+msgid "Backend handshake completed."
+msgstr "Uzgodnienie połączenia z backendem zakończone."
+
+#: ../src/backend/owlycontroller.cpp:1005
 msgctxt "OwlyController|"
 msgid "The Owly backend sent events before its protocol handshake."
 msgstr "Backend Owly wysłał zdarzenia przed uzgodnieniem protokołu."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:1279
+#: ../src/backend/owlycontroller.cpp:1036
+msgctxt "OwlyController|"
+msgid "Receiver listening and mDNS registered."
+msgstr "Odbiornik nasłuchuje i usługa mDNS została zarejestrowana."
+
+#: ../src/backend/owlycontroller.cpp:1038
+msgctxt "OwlyController|"
+msgid ""
+"Receiver startup did not confirm both the listener and mDNS registration."
+msgstr "Uruchomienie odbiornika nie potwierdziło zarówno nasłuchu, jak i rejestracji mDNS."
+
+#: ../src/backend/owlycontroller.cpp:1039
+msgctxt "OwlyController|"
+msgid "Receiver readiness check failed."
+msgstr "Sprawdzenie gotowości odbiornika nie powiodło się."
+
+#: ../src/backend/owlycontroller.cpp:1055
+msgctxt "OwlyController|"
+msgid "Owly ended the radio lease."
+msgstr "Owly zakończyło dzierżawę radia."
+
+#: ../src/backend/owlycontroller.cpp:1057
+msgctxt "OwlyController|"
+msgid "Lost contact with the Owly radio service."
+msgstr "Utracono połączenie z usługą radiową Owly."
+
+#: ../src/backend/owlycontroller.cpp:1059
+msgctxt "OwlyController|"
+msgid "Receiver stopped. Owly did not confirm radio release; retry cleanup."
+msgstr "Odbiornik zatrzymany. Owly nie potwierdziło zwolnienia radia; ponów próbę."
+
+#: ../src/backend/owlycontroller.cpp:1061
+msgctxt "OwlyController|"
+msgid "The AirDrop receiver stopped unexpectedly."
+msgstr "Odbiornik AirDrop zatrzymał się nieoczekiwanie."
+
+#: ../src/backend/owlycontroller.cpp:1065
+msgctxt "OwlyController|"
+msgid "AirDrop session stopped."
+msgstr "Sesja AirDrop zatrzymana."
+
+#: ../src/backend/owlycontroller.cpp:1084
+msgctxt "OwlyController|"
+msgid "Discovery started with Bluetooth wake."
+msgstr "Rozpoczęto wyszukiwanie z wybudzaniem Bluetooth."
+
+#: ../src/backend/owlycontroller.cpp:1085
+msgctxt "OwlyController|"
+msgid "Discovery started without Bluetooth wake. Check that Bluetooth is on."
+msgstr "Rozpoczęto wyszukiwanie bez wybudzania Bluetooth. Sprawdź, czy Bluetooth jest włączony."
+
+#: ../src/backend/owlycontroller.cpp:1089
+msgctxt "OwlyController|"
+msgid "mDNS browsing is unavailable."
+msgstr "Przeglądanie mDNS jest niedostępne."
+
+#: ../src/backend/owlycontroller.cpp:1089
+msgctxt "OwlyController|"
+msgid "Owly’s list of AWDL peers is unavailable."
+msgstr "Lista węzłów AWDL usługi Owly jest niedostępna."
+
+#: ../src/backend/owlycontroller.cpp:1091
+msgctxt "OwlyController|"
+msgid "Search ended with %1 confirmed receivers."
+msgstr "Wyszukiwanie zakończone: potwierdzono %1 odbiorców."
+
+#: ../src/backend/owlycontroller.cpp:1256
+msgctxt "OwlyController|"
+msgid "Backend error: command failed."
+msgstr "Błąd backendu: polecenie nie powiodło się."
+
+#: ../src/backend/owlycontroller.cpp:1256
+msgctxt "OwlyController|"
+msgid "Transfer failed."
+msgstr "Transfer nie powiódł się."
+
+#: ../src/backend/owlycontroller.cpp:1368
 msgctxt "OwlyController|"
 msgid "Start the simulated AirDrop session before discovering devices."
 msgstr "Uruchom symulowaną sesję AirDrop przed wyszukiwaniem urządzeń."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:1350
+#: ../src/backend/owlycontroller.cpp:1439
 msgctxt "OwlyController|"
 msgid "Start the simulated AirDrop session before sending files."
 msgstr "Uruchom symulowaną sesję AirDrop przed wysyłaniem plików."
 
-#: ../home/emkacz/Projects/KDrop/src/backend/owlycontroller.cpp:1381
+#: ../src/backend/owlycontroller.cpp:1470
 msgctxt "OwlyController|"
 msgid "The simulated device rejected this transfer."
 msgstr "Symulowane urządzenie odrzuciło ten transfer."
 
-#: ../home/emkacz/Projects/KDrop/src/main.cpp:117
+#: ../src/backend/owlycontroller.cpp:1604
+msgctxt "OwlyController|"
+msgid "yes"
+msgstr "tak"
+
+#: ../src/backend/owlycontroller.cpp:1604
+msgctxt "OwlyController|"
+msgid "no"
+msgstr "nie"
+
+#: ../src/backend/owlycontroller.cpp:1607
+msgctxt "OwlyController|"
+msgid "Simulated session"
+msgstr "Sesja symulowana"
+
+#: ../src/backend/owlycontroller.cpp:1608
+#, qt-format
+msgctxt "OwlyController|"
+msgid "Backend version: %1"
+msgstr "Wersja backendu: %1"
+
+#: ../src/backend/owlycontroller.cpp:1608
+#: ../src/backend/owlycontroller.cpp:1609
+msgctxt "OwlyController|"
+msgid "unknown"
+msgstr "nieznany"
+
+#: ../src/backend/owlycontroller.cpp:1609
+#, qt-format
+msgctxt "OwlyController|"
+msgid "Owly library version: %1"
+msgstr "Wersja biblioteki Owly: %1"
+
+#: ../src/backend/owlycontroller.cpp:1610
+msgctxt "OwlyController|"
+msgid "Backend connected: %1"
+msgstr "Połączono z backendem: %1"
+
+#: ../src/backend/owlycontroller.cpp:1611
+#, qt-format
+msgctxt "OwlyController|"
+msgid "Radio lease held: %1"
+msgstr "Dzierżawa radia aktywna: %1"
+
+#: ../src/backend/owlycontroller.cpp:1612
+msgctxt "OwlyController|"
+msgid "Receiver listening: %1"
+msgstr "Folder odbioru: %1"
+
+#: ../src/backend/owlycontroller.cpp:1613
+#, qt-format
+msgctxt "OwlyController|"
+msgid "mDNS registered: %1"
+msgstr "Zarejestrowano mDNS: %1"
+
+#: ../src/backend/owlycontroller.cpp:1614
+#, qt-format
+msgctxt "OwlyController|"
+msgid "Discovery running: %1"
+msgstr "Wyszukiwanie aktywne: %1"
+
+#: ../src/main.cpp:119
 msgctxt "QObject|"
 msgid "Use deterministic mock diagnostics without accessing hardware."
 msgstr "Użyj deterministycznej diagnostyki testowej bez dostępu do sprzętu."
 
-#: ../home/emkacz/Projects/KDrop/src/main.cpp:118
+#: ../src/main.cpp:120
 msgctxt "QObject|"
 msgid "Choose a recipient for the selected local files."
 msgstr "Wybierz odbiorcę dla zaznaczonych plików lokalnych."
 
-#: ../home/emkacz/Projects/KDrop/src/main.cpp:119
+#: ../src/main.cpp:121
 msgctxt "QObject|"
 msgid "Start minimized to the system tray."
 msgstr "Uruchom zminimalizowany do zasobnika systemowego."
 
-#: ../home/emkacz/Projects/KDrop/src/main.cpp:123
+#: ../src/main.cpp:125
 msgctxt "QObject|"
 msgid "Local files to select for sending."
 msgstr "Pliki lokalne do wybrania i wysłania."
 
-#: ../home/emkacz/Projects/KDrop/src/main.cpp:259
-#, qt-format
-msgctxt "QObject|"
-msgid "Mock device: %1"
-msgstr "Urządzenie testowe: %1"
-
-#: ../home/emkacz/Projects/KDrop/src/main.cpp:390
+#: ../src/main.cpp:336
 msgctxt "QObject|"
 msgid "Select files to send"
 msgstr "Wybierz pliki do wysłania"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:47
+#: ../src/platform/autostart.cpp:47
 msgctxt "QObject|"
 msgid "Could not locate the user configuration directory."
 msgstr "Nie można znaleźć katalogu konfiguracji użytkownika."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:55
+#: ../src/platform/autostart.cpp:55
 msgctxt "QObject|"
 msgid "The user configuration path is not a regular directory."
 msgstr ""
 "Ścieżka katalogu konfiguracji użytkownika nie jest prawidłowym katalogiem."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:61
+#: ../src/platform/autostart.cpp:61
 msgctxt "QObject|"
 msgid "The user configuration directory has an unexpected owner."
 msgstr "Katalog konfiguracji użytkownika ma nieoczekiwanego właściciela."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:70
+#: ../src/platform/autostart.cpp:70
 msgctxt "QObject|"
 msgid "The autostart directory is not a regular directory."
 msgstr "Katalog autostartu nie jest prawidłowym katalogiem."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:76
+#: ../src/platform/autostart.cpp:76
 msgctxt "QObject|"
 msgid "The autostart directory has an unexpected owner."
 msgstr "Katalog autostartu ma nieoczekiwanego właściciela."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:84
+#: ../src/platform/autostart.cpp:84
 msgctxt "QObject|"
 msgid "The autostart entry path is not a regular file."
 msgstr "Ścieżka wpisu autostartu nie wskazuje zwykłego pliku."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:95
+#: ../src/platform/autostart.cpp:95
 msgctxt "QObject|"
 msgid "The existing autostart entry exceeds the supported size."
 msgstr "Istniejący wpis autostartu przekracza dozwolony rozmiar."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:102
+#: ../src/platform/autostart.cpp:102
 msgctxt "QObject|"
 msgid "A different autostart entry already uses KDrop's entry path."
 msgstr "Inny wpis autostartu już używa ścieżki wpisu KDrop."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:110
+#: ../src/platform/autostart.cpp:110
 msgctxt "QObject|"
 msgid "Could not remove the autostart entry."
 msgstr "Nie można usunąć wpisu autostartu."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:117
+#: ../src/platform/autostart.cpp:117
 msgctxt "QObject|"
 msgid "Could not create a private autostart directory."
 msgstr "Nie można utworzyć prywatnego katalogu autostartu."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:124
+#: ../src/platform/autostart.cpp:124
 msgctxt "QObject|"
 msgid "Could not locate the KDrop executable."
 msgstr "Nie można znaleźć pliku wykonywalnego KDrop."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:143
+#: ../src/platform/autostart.cpp:143
 msgctxt "QObject|"
 msgid "Could not write the autostart entry atomically."
 msgstr "Nie można atomowo zapisać wpisu autostartu."
+
+#: ../src/platform/desktopintegration.h:41
+#, qt-format
+msgctxt "QObject|"
+msgid "Mock device: %1"
+msgstr "Urządzenie testowe: %1"
+
+#: ../qml/windows/SendWindow.qml:24 ../qml/windows/SendWindow.qml:96
+msgctxt "SendWindow|"
+msgid "Send with KDrop"
+msgstr "Wyślij przez KDrop"
+
+#: ../qml/windows/SendWindow.qml:107
+msgctxt "SendWindow|"
+msgid "Mock mode: simulated devices and transfers."
+msgstr "Tryb symulacji: symulowane urządzenia i transfery."
+
+#: ../qml/windows/SendWindow.qml:145
+msgctxt "SendWindow|"
+msgid "Starting AirDrop…"
+msgstr "Uruchamianie AirDrop…"
+
+#: ../qml/windows/SendWindow.qml:146
+msgctxt "SendWindow|"
+msgid "AirDrop is off"
+msgstr "AirDrop jest wyłączony"
+
+#: ../qml/windows/SendWindow.qml:154
+msgctxt "SendWindow|"
+msgid "Start AirDrop to discover nearby Apple devices."
+msgstr "Włącz AirDrop, aby wykryć pobliskie urządzenia Apple."
+
+#: ../qml/windows/SendWindow.qml:160
+msgctxt "SendWindow|"
+msgid "Starting…"
+msgstr "Uruchamianie…"
+
+#: ../qml/windows/SendWindow.qml:160
+msgctxt "SendWindow|"
+msgid "Start AirDrop"
+msgstr "Włącz AirDrop"
+
+#: ../qml/windows/SendWindow.qml:175
+#, qt-format
+msgctxt "SendWindow|"
+msgid ""
+"Exclusive mode (%1) will temporarily disconnect normal Wi-Fi while sharing."
+msgstr "Tryb wyłączny (%1) tymczasowo rozłączy zwykłe Wi-Fi podczas udostępniania."
+
+#: ../qml/windows/SendWindow.qml:175
+msgctxt "SendWindow|"
+msgid "exclusive"
+msgstr "wyłączny"
+
+#: ../qml/windows/SendWindow.qml:178
+msgctxt "SendWindow|"
+msgid "Continue"
+msgstr "Kontynuuj"
+
+#: ../qml/windows/SendWindow.qml:183
+msgctxt "SendWindow|"
+msgid "Cancel"
+msgstr "Anuluj"
+
+#: ../qml/windows/SendWindow.qml:214
+msgctxt "SendWindow|"
+msgid "Choose a recipient"
+msgstr "Wybierz odbiorcę"
+
+#: ../qml/windows/SendWindow.qml:217
+msgctxt "SendWindow|"
+msgid "Searching…"
+msgstr "Wyszukiwanie…"
+
+#: ../qml/windows/SendWindow.qml:217
+msgctxt "SendWindow|"
+msgid "Refresh"
+msgstr "Odśwież"
+
+#: ../qml/windows/SendWindow.qml:246
+msgctxt "SendWindow|"
+msgid "Apple device"
+msgstr "Urządzenie Apple"
+
+#: ../qml/windows/SendWindow.qml:254
+msgctxt "SendWindow|"
+msgid "Selected"
+msgstr "Wybrano"
+
+#: ../qml/windows/SendWindow.qml:255
+msgctxt "SendWindow|"
+msgid "Click to select"
+msgstr "Kliknij, aby wybrać"
+
+#: ../qml/windows/SendWindow.qml:270
+msgctxt "SendWindow|"
+msgid "Searching for devices…"
+msgstr "Wyszukiwanie urządzeń…"
+
+#: ../qml/windows/SendWindow.qml:270
+msgctxt "SendWindow|"
+msgid "No devices found"
+msgstr "Nie znaleziono urządzeń"
+
+#: ../qml/windows/SendWindow.qml:271
+msgctxt "SendWindow|"
+msgid "Set AirDrop to Everyone for 10 Minutes on the receiving Apple device."
+msgstr "Ustaw AirDrop na „Wszyscy przez 10 minut” na docelowym urządzeniu Apple."
+
+#: ../qml/windows/SendWindow.qml:274
+msgctxt "SendWindow|"
+msgid "Try again"
+msgstr "Spróbuj ponownie"
+
+#: ../qml/windows/SendWindow.qml:298
+msgctxt "SendWindow|"
+msgid "Close"
+msgstr "Zamknij"
+
+#: ../qml/windows/SendWindow.qml:308
+msgctxt "SendWindow|"
+msgid "Send"
+msgstr "Wyślij"
+
+#: ../qml/windows/SendWindow.qml:322
+msgctxt "SendWindow|"
+msgid "Done"
+msgstr "Gotowe"
+
+#: ../qml/pages/SettingsPage.qml:22
+msgctxt "SettingsPage|"
+msgid "Settings"
+msgstr "Ustawienia"
+
+#: ../qml/pages/SettingsPage.qml:41
+msgctxt "SettingsPage|"
+msgid "General"
+msgstr "Ogólne"
+
+#: ../qml/pages/SettingsPage.qml:45
+msgctxt "SettingsPage|"
+msgid "Device name:"
+msgstr "Nazwa urządzenia:"
+
+#: ../qml/pages/SettingsPage.qml:53
+msgctxt "SettingsPage|"
+msgid "KDrop Linux"
+msgstr "KDrop Linux"
+
+#: ../qml/pages/SettingsPage.qml:63
+msgctxt "SettingsPage|"
+msgid "Apply"
+msgstr "Zastosuj"
+
+#: ../qml/pages/SettingsPage.qml:73
+msgctxt "SettingsPage|"
+msgid "Default visibility:"
+msgstr "Domyślna widoczność:"
+
+#: ../qml/pages/SettingsPage.qml:78
+msgctxt "SettingsPage|"
+msgid "10 minutes"
+msgstr "10 minut"
+
+#: ../qml/pages/SettingsPage.qml:79
+msgctxt "SettingsPage|"
+msgid "30 minutes"
+msgstr "30 minut"
+
+#: ../qml/pages/SettingsPage.qml:80
+msgctxt "SettingsPage|"
+msgid "Until disabled"
+msgstr "Do wyłączenia"
+
+#: ../qml/pages/SettingsPage.qml:92
+msgctxt "SettingsPage|"
+msgid "Receive folder:"
+msgstr "Folder odbioru:"
+
+#: ../qml/pages/SettingsPage.qml:104
+msgctxt "SettingsPage|"
+msgid "Change…"
+msgstr "Zmień…"
+
+#: ../qml/pages/SettingsPage.qml:117
+msgctxt "SettingsPage|"
+msgid "Stop AirDrop before changing the receive folder."
+msgstr "Zatrzymaj AirDrop przed zmianą folderu odbioru."
+
+#: ../qml/pages/SettingsPage.qml:133
+msgctxt "SettingsPage|"
+msgid "Desktop integration"
+msgstr "Integracja z pulpitem"
+
+#: ../qml/pages/SettingsPage.qml:138
+msgctxt "SettingsPage|"
+msgid "Show desktop notifications for incoming offers and transfers"
+msgstr "Pokazuj powiadomienia pulpitu dla ofert przychodzących i transferów"
+
+#: ../qml/pages/SettingsPage.qml:146
+msgctxt "SettingsPage|"
+msgid "Keep KDrop running in the system tray when the window closes"
+msgstr "Pozostawiaj KDrop w zasobniku systemowym po zamknięciu okna"
+
+#: ../qml/pages/SettingsPage.qml:154
+msgctxt "SettingsPage|"
+msgid "Start KDrop automatically when I sign in (AirDrop stays off)"
+msgstr "Uruchamiaj KDrop automatycznie po zalogowaniu (AirDrop pozostaje wyłączony)"
+
+#: ../qml/pages/SettingsPage.qml:173
+msgctxt "SettingsPage|"
+msgid "Privacy and storage"
+msgstr "Prywatność i przechowywanie"
+
+#: ../qml/pages/SettingsPage.qml:182
+msgctxt "SettingsPage|"
+msgid "History records to retain:"
+msgstr "Liczba przechowywanych wpisów historii:"
+
+#: ../qml/pages/SettingsPage.qml:194
+msgctxt "SettingsPage|"
+msgid "Clear history"
+msgstr "Wyczyść historię"
+
+#: ../qml/pages/SettingsPage.qml:206
+msgctxt "SettingsPage|"
+msgid ""
+"Incoming transfers always require explicit approval. Received files are "
+"never opened automatically."
+msgstr "Przychodzące transfery zawsze wymagają jawnej akceptacji. Odebrane pliki nigdy nie są otwierane automatycznie."
+
+#: ../qml/pages/SettingsPage.qml:221
+msgctxt "SettingsPage|"
+msgid "Hardware diagnostics"
+msgstr "Diagnostyka sprzętowa"
+
+#: ../qml/pages/SettingsPage.qml:229
+msgctxt "SettingsPage|"
+msgid "Restore defaults"
+msgstr "Przywróć domyślne"
+
+#: ../qml/components/StagedFiles.qml:42
+msgctxt "StagedFiles|"
+msgid "%n file(s) staged to send"
+msgid_plural "%n file(s) staged to send"
+msgstr[0] "%n plik przygotowany do wysłania"
+msgstr[1] "%n pliki przygotowane do wysłania"
+msgstr[2] "%n plików przygotowanych do wysłania"
+
+#: ../qml/components/StagedFiles.qml:49
+msgctxt "StagedFiles|"
+msgid "Add"
+msgstr "Dodaj"
+
+#: ../qml/components/StagedFiles.qml:56
+msgctxt "StagedFiles|"
+msgid "Clear"
+msgstr "Wyczyść"
+
+#: ../qml/components/StagedFiles.qml:87
+msgctxt "StagedFiles|"
+msgid "Remove %1"
+msgstr "Usuń %1"
+
+#: ../qml/components/StagedFiles.qml:95
+msgctxt "StagedFiles|"
+msgid "+ %n more file(s)"
+msgid_plural "+ %n more file(s)"
+msgstr[0] "… i jeszcze %n plik"
+msgstr[1] "… i jeszcze %n pliki"
+msgstr[2] "… i jeszcze %n plików"
+
+#: ../qml/components/TransferCard.qml:20
+msgctxt "TransferCard|"
+msgid "Device"
+msgstr "Urządzenie"
+
+#: ../qml/components/TransferCard.qml:20
+msgctxt "TransferCard|"
+msgid "Sender"
+msgstr "Nadawca"
+
+#: ../qml/components/TransferCard.qml:38
+msgctxt "TransferCard|"
+msgid "Waiting for confirmation"
+msgstr "Oczekiwanie na potwierdzenie"
+
+#: ../qml/components/TransferCard.qml:39
+msgctxt "TransferCard|"
+msgid "Accepted"
+msgstr "Zaakceptowano"
+
+#: ../qml/components/TransferCard.qml:40
+msgctxt "TransferCard|"
+msgid "Sending"
+msgstr "Wysyłanie"
+
+#: ../qml/components/TransferCard.qml:41
+msgctxt "TransferCard|"
+msgid "Receiving"
+msgstr "Odbieranie"
+
+#: ../qml/components/TransferCard.qml:41
+msgctxt "TransferCard|"
+msgid "Transferring"
+msgstr "Przesyłanie"
+
+#: ../qml/components/TransferCard.qml:42
+msgctxt "TransferCard|"
+msgid "Completed"
+msgstr "Zakończono"
+
+#: ../qml/components/TransferCard.qml:43
+msgctxt "TransferCard|"
+msgid "Declined"
+msgstr "Odrzucono"
+
+#: ../qml/components/TransferCard.qml:44
+msgctxt "TransferCard|"
+msgid "Cancelled"
+msgstr "Anulowano"
+
+#: ../qml/components/TransferCard.qml:45
+msgctxt "TransferCard|"
+msgid "Interrupted"
+msgstr "Przerwano"
+
+#: ../qml/components/TransferCard.qml:46
+msgctxt "TransferCard|"
+msgid "Failed"
+msgstr "Niepowodzenie"
+
+#: ../qml/components/TransferCard.qml:81
+msgctxt "TransferCard|"
+msgid "From %1"
+msgstr "Od %1"
+
+#: ../qml/components/TransferCard.qml:82
+msgctxt "TransferCard|"
+msgid "To %1"
+msgstr "Do %1"
+
+#: ../qml/components/TransferCard.qml:95
+msgctxt "TransferCard|"
+msgid "%1 · %2"
+msgstr "%1 · %2"
+
+#: ../qml/components/TransferCard.qml:102
+msgctxt "TransferCard|"
+msgid "Cancel"
+msgstr "Anuluj"
+
+#: ../qml/components/TransferCard.qml:110
+msgctxt "TransferCard|"
+msgid "Remove history entry"
+msgstr "Usuń wpis z historii"
+
+#: ../qml/components/TransferCard.qml:129
+msgctxt "TransferCard|"
+msgid "%1 of %2 sent"
+msgstr "Wysłano %1 z %2"
+
+#: ../qml/components/TransferCard.qml:156
+msgctxt "TransferCard|"
+msgid "Open first file"
+msgstr "Otwórz pierwszy plik"
+
+#: ../qml/components/TransferCard.qml:156
+msgctxt "TransferCard|"
+msgid "Open file"
+msgstr "Otwórz plik"
+
+#: ../qml/components/TransferCard.qml:163
+msgctxt "TransferCard|"
+msgid "Show in Dolphin"
+msgstr "Pokaż w Dolphinie"
+
+#: ../qml/components/TransferCard.qml:169
+msgctxt "TransferCard|"
+msgid "Open folder"
+msgstr "Otwórz folder"
+
+#: ../qml/pages/TransfersPage.qml:20
+msgctxt "TransfersPage|"
+msgid "Transfers"
+msgstr "Transfery"
+
+#: ../qml/pages/TransfersPage.qml:27
+msgctxt "TransfersPage|"
+msgid "Open folder"
+msgstr "Otwórz folder"
+
+#: ../qml/pages/TransfersPage.qml:32
+msgctxt "TransfersPage|"
+msgid "Clear history"
+msgstr "Wyczyść historię"
+
+#: ../qml/pages/TransfersPage.qml:51
+msgctxt "TransfersPage|"
+msgid "Active transfers"
+msgstr "Aktywne transfery"
+
+#: ../qml/pages/TransfersPage.qml:77
+msgctxt "TransfersPage|"
+msgid "Recent transfers (%1)"
+msgstr "Ostatnie transfery (%1)"
+
+#: ../qml/pages/TransfersPage.qml:85
+msgctxt "TransfersPage|"
+msgid "No transfers yet"
+msgstr "Brak transferów"
+
+#: ../qml/pages/TransfersPage.qml:86
+msgctxt "TransfersPage|"
+msgid ""
+"Sent and received AirDrop files will appear here. Clearing history never "
+"deletes files from disk."
+msgstr "Wysłane i odebrane pliki AirDrop pojawią się tutaj. Czyszczenie historii nigdy nie usuwa plików z dysku."
+
+#: ../qml/components/VisibilityControl.qml:31
+#, qt-format
+msgctxt "VisibilityControl|"
+msgid "%1m %2s"
+msgstr "%1m %2s"
+
+#: ../qml/components/VisibilityControl.qml:32
+msgctxt "VisibilityControl|"
+msgid "%1s"
+msgstr "%1s"
+
+#: ../qml/components/VisibilityControl.qml:37
+msgctxt "VisibilityControl|"
+msgid "Attention needed"
+msgstr "Wymaga uwagi"
+
+#: ../qml/components/VisibilityControl.qml:39
+msgctxt "VisibilityControl|"
+msgid "Starting AirDrop…"
+msgstr "Uruchamianie AirDrop…"
+
+#: ../qml/components/VisibilityControl.qml:41
+msgctxt "VisibilityControl|"
+msgid "Stopping AirDrop…"
+msgstr "Zatrzymaj AirDrop"
+
+#: ../qml/components/VisibilityControl.qml:44
+msgctxt "VisibilityControl|"
+msgid "Discoverable · Searching"
+msgstr "Widoczny · wyszukiwanie"
+
+#: ../qml/components/VisibilityControl.qml:45
+msgctxt "VisibilityControl|"
+msgid "Discoverable (Everyone)"
+msgstr "Widoczny (Wszyscy)"
+
+#: ../qml/components/VisibilityControl.qml:48
+msgctxt "VisibilityControl|"
+msgid "Connecting…"
+msgstr "Łączenie…"
+
+#: ../qml/components/VisibilityControl.qml:49
+msgctxt "VisibilityControl|"
+msgid "AirDrop is off"
+msgstr "AirDrop jest wyłączony"
+
+#: ../qml/components/VisibilityControl.qml:97
+#, qt-format
+msgctxt "VisibilityControl|"
+msgid "%1 left"
+msgstr "Pozostało %1"
+
+#: ../qml/components/VisibilityControl.qml:98
+msgctxt "VisibilityControl|"
+msgid "Expiring…"
+msgstr "Wygasa…"
+
+#: ../qml/components/VisibilityControl.qml:111
+msgctxt "VisibilityControl|"
+msgid "Everyone visibility active. Contacts Only is not supported by Owly."
+msgstr "Widoczność „Wszyscy” aktywna. Tryb „Tylko kontakty” nie jest obsługiwany przez Owly."
+
+#: ../qml/components/VisibilityControl.qml:112
+msgctxt "VisibilityControl|"
+msgid ""
+"Turn on AirDrop to share with nearby Apple devices set to Everyone for 10 "
+"Minutes."
+msgstr "Włącz AirDrop, aby udostępniać pliki pobliskim urządzeniom Apple ustawionym na „Wszyscy przez 10 minut”."
+
+#: ../qml/components/VisibilityControl.qml:122
+msgctxt "VisibilityControl|"
+msgid "Turn Off"
+msgstr "Wyłącz"
+
+#: ../qml/components/VisibilityControl.qml:123
+msgctxt "VisibilityControl|"
+msgid "Retry Stop"
+msgstr "Ponów zatrzymanie"
+
+#: ../qml/components/VisibilityControl.qml:124
+msgctxt "VisibilityControl|"
+msgid "Starting…"
+msgstr "Uruchamianie…"
+
+#: ../qml/components/VisibilityControl.qml:125
+msgctxt "VisibilityControl|"
+msgid "Turn On"
+msgstr "Włącz"
+
+#: ../qml/components/VisibilityControl.qml:128
+msgctxt "VisibilityControl|"
+msgid "Turn off AirDrop"
+msgstr "Wyłącz AirDrop"
+
+#: ../qml/components/VisibilityControl.qml:128
+msgctxt "VisibilityControl|"
+msgid "Turn on AirDrop"
+msgstr "Włącz AirDrop"
+
+#: ../qml/components/VisibilityControl.qml:144
+msgctxt "VisibilityControl|"
+msgid "Visibility:"
+msgstr "Widoczność:"
+
+#: ../qml/components/VisibilityControl.qml:155
+msgctxt "VisibilityControl|"
+msgid "10 minutes"
+msgstr "10 minut"
+
+#: ../qml/components/VisibilityControl.qml:156
+msgctxt "VisibilityControl|"
+msgid "30 minutes"
+msgstr "30 minut"
+
+#: ../qml/components/VisibilityControl.qml:157
+msgctxt "VisibilityControl|"
+msgid "Until disabled"
+msgstr "Do wyłączenia"
+
+#: ../qml/components/VisibilityControl.qml:165
+msgctxt "VisibilityControl|"
+msgid "AirDrop visibility duration"
+msgstr "Czas widoczności AirDrop"
+
+#: ../qml/components/VisibilityControl.qml:175
+msgctxt "VisibilityControl|"
+msgid ""
+"Exclusive radio mode (%1) will temporarily disconnect normal Wi-Fi while "
+"AirDrop is active."
+msgstr "Tryb wyłączny radia (%1) tymczasowo rozłączy zwykłe Wi-Fi podczas działania AirDrop."
+
+#: ../qml/components/VisibilityControl.qml:175
+msgctxt "VisibilityControl|"
+msgid "exclusive"
+msgstr "wyłączny"
+
+#: ../qml/components/VisibilityControl.qml:178
+msgctxt "VisibilityControl|"
+msgid "Continue"
+msgstr "Kontynuuj"
+
+#: ../qml/components/VisibilityControl.qml:183
+msgctxt "VisibilityControl|"
+msgid "Cancel"
+msgstr "Anuluj"
+
+#: ../qml/components/VisibilityControl.qml:198
+msgctxt "VisibilityControl|"
+msgid "Retry"
+msgstr "Ponów"
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "Simulated: %1"
+#~ msgstr "Symulacja: %1"
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "%1 (simulated)"
+#~ msgstr "%1 (symulacja)"
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid ""
+#~ "Owly reports %1 mode. Starting can disconnect normal Wi-Fi. Continue only "
+#~ "if you accept that impact."
+#~ msgstr ""
+#~ "Owly zgłasza tryb %1. Uruchomienie może rozłączyć zwykłe Wi-Fi. Kontynuuj "
+#~ "tylko, jeśli akceptujesz ten skutek."
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "Default visibility duration: %1"
+#~ msgstr "Domyślny czas widoczności: %1"
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "Visible for %1"
+#~ msgstr "Widoczność przez %1"
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "AirDrop visibility ends in %1"
+#~ msgstr "Widoczność AirDrop zakończy się za %1"
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "Send selected files to %1"
+#~ msgstr "Wyślij wybrane pliki do %1"
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "Choose files to send to %1"
+#~ msgstr "Wybierz pliki do wysłania do %1"
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid ""
+#~ "%n file(s) were selected from another app. Start a simulated session, "
+#~ "then choose a demo device below to preview a send. No file will be read "
+#~ "or sent."
+#~ msgid_plural ""
+#~ "%n file(s) were selected from another app. Start a simulated session, "
+#~ "then choose a demo device below to preview a send. No file will be read "
+#~ "or sent."
+#~ msgstr[0] ""
+#~ "Wybrano %n plik w innej aplikacji. Uruchom sesję symulowaną i wybierz "
+#~ "poniżej urządzenie demonstracyjne, aby wyświetlić podgląd wysyłania. "
+#~ "Żaden plik nie zostanie odczytany ani wysłany."
+#~ msgstr[1] ""
+#~ "Wybrano %n pliki w innej aplikacji. Uruchom sesję symulowaną i wybierz "
+#~ "poniżej urządzenie demonstracyjne, aby wyświetlić podgląd wysyłania. "
+#~ "Żaden plik nie zostanie odczytany ani wysłany."
+#~ msgstr[2] ""
+#~ "Wybrano %n plików w innej aplikacji. Uruchom sesję symulowaną i wybierz "
+#~ "poniżej urządzenie demonstracyjne, aby wyświetlić podgląd wysyłania. "
+#~ "Żaden plik nie zostanie odczytany ani wysłany."
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid ""
+#~ "%n file(s) were selected from another app. Start an AirDrop session, then "
+#~ "choose a nearby device below to send them. KDrop will not start the radio "
+#~ "automatically."
+#~ msgid_plural ""
+#~ "%n file(s) were selected from another app. Start an AirDrop session, then "
+#~ "choose a nearby device below to send them. KDrop will not start the radio "
+#~ "automatically."
+#~ msgstr[0] ""
+#~ "Wybrano %n plik w innej aplikacji. Uruchom sesję AirDrop i wybierz "
+#~ "poniżej pobliskie urządzenie, aby go wysłać. KDrop nie uruchomi radia "
+#~ "automatycznie."
+#~ msgstr[1] ""
+#~ "Wybrano %n pliki w innej aplikacji. Uruchom sesję AirDrop i wybierz "
+#~ "poniżej pobliskie urządzenie, aby je wysłać. KDrop nie uruchomi radia "
+#~ "automatycznie."
+#~ msgstr[2] ""
+#~ "Wybrano %n plików w innej aplikacji. Uruchom sesję AirDrop i wybierz "
+#~ "poniżej pobliskie urządzenie, aby je wysłać. KDrop nie uruchomi radia "
+#~ "automatycznie."
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "Incoming transfer from %1, %2"
+#~ msgstr "Transfer przychodzący od %1, %2"
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "Outgoing transfer to %1, %2"
+#~ msgstr "Transfer wychodzący do %1, %2"
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "Incoming offer from %1"
+#~ msgstr "Oferta przychodząca od %1"
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "Sending to %1"
+#~ msgstr "Wysyłanie do %1"
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "Owly gives this request an authorization window of %1 seconds."
+#~ msgstr "Owly daje %1 sekund na autoryzację tego żądania."
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "Simulated progress: %1 of %2 compressed archive bytes."
+#~ msgstr "Postęp symulacji: %1 z %2 bajtów skompresowanego archiwum."
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "Sent %1 of %2 compressed archive bytes."
+#~ msgstr "Wysłano %1 z %2 bajtów skompresowanego archiwum."
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "%n saved record(s)"
+#~ msgid_plural "%n saved record(s)"
+#~ msgstr[0] "Zapisano %n wpis"
+#~ msgstr[1] "Zapisano %n wpisy"
+#~ msgstr[2] "Zapisano %n wpisów"
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "%1 transfer with %2, %3"
+#~ msgstr "Transfer %1 z %2, stan: %3"
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "Open received file %1"
+#~ msgstr "Otwórz odebrany plik %1"
+
+#, qt-format
+#~ msgctxt "Main|"
+#~ msgid "Current session ends in %1"
+#~ msgstr "Bieżąca sesja zakończy się za %1"

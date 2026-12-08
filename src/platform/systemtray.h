@@ -34,6 +34,7 @@ Q_SIGNALS:
     void visibilityDurationRequested(int seconds);
     void sendFilesRequested();
     void openReceiveFolderRequested();
+    void transfersRequested();
     void settingsRequested();
     void quitRequested();
 

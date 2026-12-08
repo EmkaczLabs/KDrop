@@ -644,23 +644,37 @@ void OwlyController::removeHistoryEntry(const QString &historyId)
     publishHistoryChanged();
 }
 
-void OwlyController::requestOpenReceivedFile(const QString &historyId, int index)
+QString OwlyController::validatedHistoryFilePath(const QString &historyId, int index) const
 {
     const auto found = std::find_if(m_history.cbegin(), m_history.cend(), [&historyId](const QVariant &entry) {
         return entry.toMap().value(QStringLiteral("history_id")).toString() == historyId;
     });
     if (found == m_history.cend())
-        return;
+        return {};
     const QVariantMap entry = found->toMap();
     if (entry.value(QStringLiteral("direction")).toString() != QStringLiteral("incoming")
         || entry.value(QStringLiteral("status")).toString() != QStringLiteral("completed")) {
-        return;
+        return {};
     }
     const QStringList paths = entry.value(QStringLiteral("paths")).toStringList();
     if (index < 0 || index >= paths.size() || paths.at(index).isEmpty()
         || !QFileInfo(paths.at(index)).isAbsolute())
-        return;
-    Q_EMIT openReceivedFileRequested(paths.at(index));
+        return {};
+    return paths.at(index);
+}
+
+void OwlyController::requestOpenReceivedFile(const QString &historyId, int index)
+{
+    const QString path = validatedHistoryFilePath(historyId, index);
+    if (!path.isEmpty())
+        Q_EMIT openReceivedFileRequested(path);
+}
+
+void OwlyController::requestRevealReceivedFile(const QString &historyId, int index)
+{
+    const QString path = validatedHistoryFilePath(historyId, index);
+    if (!path.isEmpty())
+        Q_EMIT revealReceivedFileRequested(path);
 }
 
 void OwlyController::requestOpenReceiveFolder()

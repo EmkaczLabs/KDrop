@@ -87,7 +87,20 @@ qt_add_executable(kdrop
 qt_add_qml_module(kdrop
     URI com.github.EmkaczLabs.KDrop
     VERSION 1.0
-    QML_FILES qml/Main.qml
+    QML_FILES
+        qml/Main.qml
+        qml/pages/AirDropPage.qml
+        qml/pages/TransfersPage.qml
+        qml/pages/SettingsPage.qml
+        qml/pages/DiagnosticsPage.qml
+        qml/windows/SendWindow.qml
+        qml/components/VisibilityControl.qml
+        qml/components/DiscoveryRadar.qml
+        qml/components/DeviceList.qml
+        qml/components/FileDropArea.qml
+        qml/components/StagedFiles.qml
+        qml/components/IncomingOfferCard.qml
+        qml/components/TransferCard.qml
     RESOURCE_PREFIX /qt/qml
 )
 
@@ -109,7 +122,7 @@ install(TARGETS kdrop ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 install(PROGRAMS "${KDROP_HELPER_OUTPUT}" DESTINATION "${KDE_INSTALL_LIBEXECDIR}")
 install(FILES data/com.github.EmkaczLabs.KDrop.desktop DESTINATION ${KDE_INSTALL_APPDIR})
 install(FILES data/com.github.EmkaczLabs.KDrop.notifyrc DESTINATION "${KDE_INSTALL_DATADIR}/knotifications6")
-install(FILES data/kdrop.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)
+install(FILES data/kdrop.svg data/kdrop-symbolic.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)
 install(FILES data/desktop/kdrop-send.desktop
     DESTINATION "${KDE_INSTALL_DATADIR}/kio/servicemenus")
 

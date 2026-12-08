@@ -80,6 +80,7 @@ public:
     Q_INVOKABLE void clearHistory();
     Q_INVOKABLE void removeHistoryEntry(const QString &historyId);
     Q_INVOKABLE void requestOpenReceivedFile(const QString &historyId, int index);
+    Q_INVOKABLE void requestRevealReceivedFile(const QString &historyId, int index);
     Q_INVOKABLE void requestOpenReceiveFolder();
     Q_INVOKABLE void startRadio(const QString &destination);
     Q_INVOKABLE void confirmRadioStart();
@@ -112,6 +113,7 @@ Q_SIGNALS:
     void transfersChanged();
     void historyChanged();
     void openReceivedFileRequested(const QString &path);
+    void revealReceivedFileRequested(const QString &path);
     void openReceiveFolderRequested();
     void diagnosticsReceived(const QVariantMap &report);
     void incomingOffer(const QString &transferId, const QString &senderName,
@@ -141,6 +143,7 @@ private:
     void updateVisibilityCountdown();
     qint64 monotonicNowMilliseconds() const;
     void setClockForTesting(std::function<qint64()> clock);
+    QString validatedHistoryFilePath(const QString &historyId, int index) const;
     QString deviceNameForPeer(const QString &peerId) const;
     QString transferState(const QString &transferId) const;
     QProcessEnvironment helperProcessEnvironment() const;

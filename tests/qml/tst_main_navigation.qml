@@ -15,32 +15,43 @@ TestCase {
     }
     property QtObject controller: QtObject {
         property bool backendReady: false
+        property bool radioLeaseOwned: false
         property bool radioActive: false
         property bool radioStarting: false
         property bool confirmationRequired: false
         property bool mockMode: true
+        property bool notificationsEnabled: true
+        property bool minimizeToTray: true
+        property bool autostartEnabled: false
+        property string displayName: "KDrop Linux"
+        property bool displayNameSupported: true
         property bool discovering: false
         property string radioMode: ""
         property string destination: "/tmp/KDrop-test"
         property int visibilityDurationSeconds: 600
         property int visibilityRemainingSeconds: 0
+        property int historyRetention: 100
         property string error: ""
         property var devices: []
         property var transfers: []
         property var history: []
         property string sessionDiagnostics: "test diagnostics"
+        property int startRadioCalls: 0
+        property int stopRadioCalls: 0
+        property var lastSent: null
         function probe() {}
         function setDestination(path) {}
         function setVisibilityDurationSeconds(seconds) {}
         function clearHistory() {}
         function removeHistoryEntry(id) {}
         function requestOpenReceivedFile(id, index) {}
+        function requestRevealReceivedFile(id, index) {}
         function requestOpenReceiveFolder() {}
-        function startRadio(path) {}
+        function startRadio(path) { startRadioCalls += 1 }
         function confirmRadioStart() {}
-        function stopRadio() {}
+        function stopRadio() { stopRadioCalls += 1 }
         function discover(seconds) {}
-        function sendFiles(peer, files) {}
+        function sendFiles(peer, files) { lastSent = { peer: peer, files: files } }
         function acceptTransfer(id) {}
         function declineTransfer(id) {}
         function cancelTransfer(id) {}
@@ -117,5 +128,26 @@ TestCase {
         compare(window.localPathFromUrl("file:///home/emkacz/My%20Photo.png"), "/home/emkacz/My Photo.png")
         compare(window.localPathFromUrl("file://localhost/tmp/test.txt"), "/tmp/test.txt")
         compare(window.localPathFromUrl("https://example.com/file.txt"), "")
+    }
+
+    function test_fileStagingDeduplicatesAndRemovesIndividualFiles() {
+        window.stageFiles(["/tmp/a.png", "/tmp/b.png", "/tmp/a.png"])
+        compare(window.pendingFilePaths.length, 2)
+        window.removeStagedFileAt(0)
+        compare(window.pendingFilePaths.length, 1)
+        compare(window.pendingFilePaths[0], "/tmp/b.png")
+    }
+
+    function test_sendWindowOpensWithoutAcquiringRadioAndPreservesExistingSession() {
+        controller.startRadioCalls = 0
+        controller.stopRadioCalls = 0
+        controller.radioActive = true
+        window.pendingFilePaths = ["/tmp/sample.png"]
+        const sendWin = window.openSendWindow()
+        verify(sendWin !== null)
+        verify(sendWin.visible)
+        compare(controller.startRadioCalls, 0)
+        sendWin.close()
+        compare(controller.stopRadioCalls, 0)
     }
 }

@@ -16,6 +16,7 @@
 #include <QEvent>
 #include <QApplication>
 #include <QPointer>
+#include <QProcess>
 #include <QUrl>
 #include <QVariantList>
 #include <QQmlContext>
@@ -220,10 +221,17 @@ int main(int argc, char *argv[])
             window->requestActivate();
         }
     };
+    const auto presentSendWindow = [rootGuard, presentWindow] {
+        if (rootGuard && rootGuard->metaObject()->indexOfMethod("openSendWindow()") >= 0) {
+            QMetaObject::invokeMethod(rootGuard, "openSendWindow", Qt::QueuedConnection);
+        } else {
+            presentWindow();
+        }
+    };
     DesktopIntegration desktop(controller, tray, notifications, presentWindow);
 
     QObject::connect(&singleInstance, &KDrop::Platform::SingleInstance::openFilesRequested,
-                     &app, [publishPendingFiles, window](const QList<QUrl> &urls) {
+                     &app, [publishPendingFiles, presentSendWindow](const QList<QUrl> &urls) {
         if (urls.isEmpty() || urls.size() > MaxSelectedFiles)
             return;
         QStringList arguments;
@@ -241,11 +249,7 @@ int main(int argc, char *argv[])
             qWarning() << "This KDrop UI does not support pending file selections yet.";
             return;
         }
-        if (window) {
-            window->show();
-            window->raise();
-            window->requestActivate();
-        }
+        presentSendWindow();
     });
 
     QObject::connect(&controller, &OwlyController::transferCompleted, &notifications,
@@ -277,6 +281,15 @@ int main(int argc, char *argv[])
         const QString canonical = KDrop::Platform::containedReceivedFilePath(path, controller.destination());
         if (!canonical.isEmpty()) {
             QDesktopServices::openUrl(QUrl::fromLocalFile(canonical));
+        }
+    });
+    QObject::connect(&controller, &OwlyController::revealReceivedFileRequested,
+                     &app, [&controller](const QString &path) {
+        const QString canonical = KDrop::Platform::containedReceivedFilePath(path, controller.destination());
+        if (canonical.isEmpty())
+            return;
+        if (!QProcess::startDetached(QStringLiteral("dolphin"), {QStringLiteral("--select"), canonical})) {
+            QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(canonical).absolutePath()));
         }
     });
     QObject::connect(&notifications, &KDrop::Platform::Notifications::openDestinationRequested,
@@ -319,17 +332,23 @@ int main(int argc, char *argv[])
     QObject::connect(&controller, &OwlyController::visibilityDurationSecondsChanged,
                      &tray, [&controller, &tray] { tray.setVisibilityDuration(controller.visibilityDurationSeconds()); });
     QObject::connect(&tray, &KDrop::Platform::SystemTray::sendFilesRequested,
-                     &app, [publishPendingFiles, presentWindow] {
+                     &app, [publishPendingFiles, presentSendWindow] {
         const QStringList selected = QFileDialog::getOpenFileNames(nullptr, QObject::tr("Select files to send"));
         if (selected.isEmpty())
             return;
         QStringList paths;
         QList<QUrl> urls;
         if (validateSelectedFiles(selected, &paths, &urls) && publishPendingFiles(paths))
-            presentWindow();
+            presentSendWindow();
     });
     QObject::connect(&tray, &KDrop::Platform::SystemTray::openReceiveFolderRequested,
                      &controller, &OwlyController::requestOpenReceiveFolder);
+    QObject::connect(&tray, &KDrop::Platform::SystemTray::transfersRequested,
+                     &app, [presentWindow, rootGuard] {
+        presentWindow();
+        if (rootGuard)
+            QMetaObject::invokeMethod(rootGuard, "openTransfers", Qt::QueuedConnection);
+    });
     QObject::connect(&tray, &KDrop::Platform::SystemTray::settingsRequested,
                      &app, [presentWindow, rootGuard] {
         presentWindow();
@@ -339,7 +358,12 @@ int main(int argc, char *argv[])
     QObject::connect(&tray, &KDrop::Platform::SystemTray::quitRequested, &app, &QCoreApplication::quit);
     QObject::connect(&singleInstance, &KDrop::Platform::SingleInstance::activationRequested,
                      &tray, &KDrop::Platform::SystemTray::openRequested);
-    if (parser.isSet(backgroundOption) && controller.minimizeToTray() && tray.available() && window)
+    if (!initialPaths.isEmpty()) {
+        if (window)
+            window->hide();
+        presentSendWindow();
+    } else if (parser.isSet(backgroundOption) && controller.minimizeToTray() && tray.available() && window) {
         window->hide();
+    }
     return app.exec();
 }
