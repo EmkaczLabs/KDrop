@@ -24,7 +24,7 @@ The user reported that the installed production application launched, an iPhone 
 
 ## Current machine snapshot
 
-Read-only inspection on 2026-12-08 found Owly `0.5.0`, `owlyd` active, no running KDrop process, no `awdl0` interface while KDrop was stopped, a Plasma notification service owned by `plasmashell`, and an existing UFW rule allowing TCP 8771 on `awdl0` from IPv6 link-local sources. The app was not started and no radio was acquired during this inspection. This snapshot does not test whether AWDL appears, functions, or is released correctly during a live session.
+Read-only inspection on 2026-12-08 found Owly `0.5.0`, `owlyd` active, no running KDrop process, no `awdl0` interface while KDrop was stopped, a Plasma notification service owned by `plasmashell`, and an existing UFW rule allowing TCP 8771 on `awdl0` from IPv6 link-local sources. The installed package is still `kdrop-git 0.1.0.r15.ga751ec7-1`, older than the fixes in this matrix; it does not install a KNotification event file. A fresh package built from `cbe2110` includes `com.github.EmkaczLabs.KDrop.notifyrc`. This version/configuration mismatch means the live notification fix has not yet been exercised in the installed application. The app was not started and no radio was acquired during this inspection. This snapshot does not test whether AWDL appears, functions, or is released correctly during a live session.
 
 ## Physical acceptance still required
 
