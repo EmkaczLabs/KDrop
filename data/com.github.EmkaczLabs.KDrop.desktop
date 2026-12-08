@@ -3,6 +3,6 @@ Type=Application
 Name=KDrop
 Comment=Native Apple AirDrop integration for KDE Plasma
 Exec=kdrop
-Icon=network-wireless
+Icon=kdrop
 Categories=Network;FileTransfer;Qt;KDE;
 Terminal=false

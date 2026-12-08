@@ -1,0 +1,29 @@
+name: Hardware compatibility report
+description: Report verified backend hardware behavior
+body:
+  - type: input
+    id: adapter
+    attributes:
+      label: Adapter and chipset
+      description: Remove MAC addresses and serial numbers.
+    validations:
+      required: true
+  - type: input
+    id: driver
+    attributes:
+      label: Driver and kernel version
+    validations:
+      required: true
+  - type: input
+    id: backend
+    attributes:
+      label: Owly or Omdrop version
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Physical test results
+      description: Separate actual device tests from mock tests. Include failed cases and Wi-Fi interruption.
+    validations:
+      required: true
