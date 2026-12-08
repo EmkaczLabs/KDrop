@@ -16,6 +16,7 @@ Kirigami.ApplicationWindow {
     minimumWidth: 420
     minimumHeight: 480
     visible: true
+    pageStack.columnView.columnResizeMode: Kirigami.ColumnView.SingleColumn
 
     // The C++ shell injects this one context object for the QML presentation.
     // qmllint disable unqualified
@@ -484,7 +485,7 @@ Kirigami.ApplicationWindow {
                                 text: root.airDrop.discovering ? qsTr("Searching…") : qsTr("Find devices")
                             icon.name: "search"
                             enabled: !root.airDrop.discovering
-                            onClicked: root.airDrop.discover(20)
+                            onClicked: root.airDrop.discover(30)
                         }
                     }
                     QQC2.Frame {
