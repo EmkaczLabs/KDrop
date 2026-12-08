@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::net::{Ipv6Addr, SocketAddrV6};
 use std::path::PathBuf;
@@ -22,14 +22,27 @@ const RECEIVER_PORT: u16 = 8771;
 const AIRDROP_FLAGS: u32 = 0x089;
 const MAX_COMMAND_BYTES: usize = 1 << 20;
 const MAX_BROWSE_SECONDS: u64 = 120;
+const MAX_COMPRESSED_UPLOAD_BYTES: u64 = 8 << 30;
+const MAX_UNCOMPRESSED_UPLOAD_BYTES: u64 = 8 << 30;
+const MAX_ARCHIVE_ENTRIES: u32 = 4096;
+const MAX_RECEIVER_CONNECTIONS: usize = 8;
 const IPC_PROTOCOL_VERSION: u32 = 1;
 const OWLY_API_VERSION: &str = "0.5.0";
 
 #[derive(Debug)]
 enum Event {
     Json(Value),
-    Receiver(Box<ReceiverEvent>),
-    Browse(BrowseEvent),
+    Receiver {
+        generation: u64,
+        event: Box<ReceiverEvent>,
+    },
+    Browse {
+        generation: u64,
+        event: BrowseEvent,
+    },
+    DiscoveryFinished {
+        generation: u64,
+    },
     SenderProgress {
         transfer_id: String,
         event: SendEvent,
@@ -48,11 +61,16 @@ struct App {
     link: Option<LinkInfo>,
     service_id: String,
     destination: PathBuf,
+    display_name: String,
     confirmed_radio_impact: bool,
     registration: Option<Registration>,
     server_task: Option<JoinHandle<()>>,
     receiver_events_task: Option<JoinHandle<()>>,
     pending: HashMap<u64, owly_airdrop::driver::receiver::Request>,
+    incoming_ids: HashMap<u64, u64>,
+    next_transfer_id: u64,
+    receiver_generation: u64,
+    browse_generation: u64,
     peers: HashMap<String, Found>,
     browse_task: Option<JoinHandle<()>>,
     outgoing: HashMap<String, JoinHandle<()>>,
@@ -68,11 +86,16 @@ impl App {
             link: None,
             service_id: format!("KDrop-{}", Uuid::new_v4().simple()),
             destination: default_destination(),
+            display_name: computer_name(),
             confirmed_radio_impact: false,
             registration: None,
             server_task: None,
             receiver_events_task: None,
             pending: HashMap::new(),
+            incoming_ids: HashMap::new(),
+            next_transfer_id: initial_transfer_id(),
+            receiver_generation: 0,
+            browse_generation: 0,
             peers: HashMap::new(),
             browse_task: None,
             outgoing: HashMap::new(),
@@ -96,23 +119,40 @@ impl App {
             })),
             "probe" => self.probe().await,
             "start" => {
-                self.confirmed_radio_impact = input
-                    .get("confirm_exclusive")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false);
-                let requested = input
-                    .get("destination")
-                    .and_then(Value::as_str)
-                    .map(PathBuf::from);
-                if let Some(path) = requested {
-                    if !path.is_absolute() {
-                        Err("destination must be an absolute path".to_string())
-                    } else {
-                        self.destination = path;
-                        self.start().await
-                    }
+                if self.lease.is_some() {
+                    Err("KDrop already owns an Owly radio lease".into())
                 } else {
-                    self.start().await
+                    let requested_name = input
+                        .get("display_name")
+                        .and_then(Value::as_str)
+                        .map(validate_display_name)
+                        .transpose();
+                    match requested_name {
+                        Err(error) => Err(error),
+                        Ok(display_name) => {
+                            if let Some(display_name) = display_name {
+                                self.display_name = display_name;
+                            }
+                            self.confirmed_radio_impact = input
+                                .get("confirm_exclusive")
+                                .and_then(Value::as_bool)
+                                .unwrap_or(false);
+                            let requested = input
+                                .get("destination")
+                                .and_then(Value::as_str)
+                                .map(PathBuf::from);
+                            if let Some(path) = requested {
+                                if !path.is_absolute() {
+                                    Err("destination must be an absolute path".to_string())
+                                } else {
+                                    self.destination = path;
+                                    self.start().await
+                                }
+                            } else {
+                                self.start().await
+                            }
+                        }
+                    }
                 }
             }
             "stop" => self.stop().await.map(|()| json!({"event": "stopped"})),
@@ -141,6 +181,7 @@ impl App {
                         )
                     }
                     Some(request) => {
+                        self.incoming_ids.remove(&request.id);
                         request.decline();
                         Ok(
                             json!({"event": "transfer.response", "transfer_id": transfer_id_string(id), "accepted": false}),
@@ -233,8 +274,12 @@ impl App {
             })?;
             let identity = Identity::load_or_generate(&identity_dir)
                 .map_err(|e| format!("cannot load AirDrop identity: {e}"))?;
-            let config = owly_airdrop::proto::receiver::Config::new(computer_name());
-            let options = ReceiverOptions::new(config, self.destination.clone());
+            let mut config = owly_airdrop::proto::receiver::Config::new(self.display_name.clone());
+            config.limits.max_upload_body = MAX_COMPRESSED_UPLOAD_BYTES;
+            config.limits.extract.max_entries = MAX_ARCHIVE_ENTRIES;
+            config.limits.extract.max_total = MAX_UNCOMPRESSED_UPLOAD_BYTES;
+            let mut options = ReceiverOptions::new(config, self.destination.clone());
+            options.max_connections = MAX_RECEIVER_CONNECTIONS;
             let (receiver, receiver_events) = Receiver::bind(addr, &identity, options)
                 .await
                 .map_err(|e| format!("cannot bind AirDrop receiver on the Owly link: {e}"))?;
@@ -266,9 +311,17 @@ impl App {
             })
             .await?;
         let event_tx = self.event_tx.clone();
+        self.receiver_generation = self.receiver_generation.wrapping_add(1);
+        let receiver_generation = self.receiver_generation;
         let events_task = tokio::spawn(async move {
             while let Some(event) = receiver_events.recv().await {
-                if event_tx.send(Event::Receiver(Box::new(event))).is_err() {
+                if event_tx
+                    .send(Event::Receiver {
+                        generation: receiver_generation,
+                        event: Box::new(event),
+                    })
+                    .is_err()
+                {
                     break;
                 }
             }
@@ -289,6 +342,7 @@ impl App {
             "issues": report.get("issues").cloned().unwrap_or(Value::Array(Vec::new())),
             "receiver_active": true,
             "destination": self.destination,
+            "display_name": self.display_name,
             "receive_progress": false,
         }))
     }
@@ -311,8 +365,28 @@ impl App {
 
     async fn stop(&mut self) -> Result<(), String> {
         self.stop_discovery();
+        self.receiver_generation = self.receiver_generation.wrapping_add(1);
         self.registration.take(); // Dropping the registration sends a DNS-SD goodbye.
-        self.pending.clear(); // Dropping unresolved request handles declines them.
+        let mut cancelled_incoming = HashSet::new();
+        for (transfer_id, request) in self.pending.drain() {
+            self.incoming_ids.remove(&request.id);
+            request.decline();
+            cancelled_incoming.insert(transfer_id);
+            let _ = self.event_tx.send(Event::Json(json!({
+                "event": "transfer.cancelled",
+                "transfer_id": transfer_id_string(transfer_id),
+                "phase": "incoming",
+            })));
+        }
+        for (_, transfer_id) in self.incoming_ids.drain() {
+            if cancelled_incoming.insert(transfer_id) {
+                let _ = self.event_tx.send(Event::Json(json!({
+                    "event": "transfer.cancelled",
+                    "transfer_id": transfer_id_string(transfer_id),
+                    "phase": "incoming",
+                })));
+            }
+        }
         if let Some(task) = self.receiver_events_task.take() {
             task.abort(); // Closes Owly's event receiver; its accept loop then exits.
         }
@@ -356,6 +430,7 @@ impl App {
             .await
             .map_err(|e| format!("cannot browse AirDrop services: {e}"))?;
         let event_tx = self.event_tx.clone();
+        let generation = self.browse_generation;
         let task = tokio::spawn(async move {
             let deadline = tokio::time::sleep(Duration::from_secs(seconds));
             tokio::pin!(deadline);
@@ -363,12 +438,14 @@ impl App {
                 tokio::select! {
                     _ = &mut deadline => break,
                     event = browse.events.recv() => match event {
-                        Some(event) => { if event_tx.send(Event::Browse(event)).is_err() { break; } }
+                        Some(event) => {
+                            if event_tx.send(Event::Browse { generation, event }).is_err() { break; }
+                        }
                         None => break,
                     }
                 }
             }
-            let _ = event_tx.send(Event::Json(json!({"event": "discovery.finished"})));
+            let _ = event_tx.send(Event::DiscoveryFinished { generation });
         });
         self.browse_task = Some(task);
         Ok(
@@ -395,7 +472,7 @@ impl App {
             return Err("leased link is unavailable".into());
         };
         let receiver_addr = SocketAddrV6::new(peer.addr, peer.port, 0, link.index);
-        let sender_name = computer_name();
+        let sender_name = self.display_name.clone();
         let sender_id = self.service_id.clone();
         let (progress_tx, mut progress_rx) = mpsc::unbounded_channel();
         let event_tx = self.event_tx.clone();
@@ -434,6 +511,7 @@ impl App {
     }
 
     fn stop_discovery(&mut self) {
+        self.browse_generation = self.browse_generation.wrapping_add(1);
         if let Some(task) = self.browse_task.take() {
             task.abort(); // Dropping browse withdraws the query socket.
         }
@@ -442,7 +520,11 @@ impl App {
     fn handle_background_event(&mut self, event: Event) -> Option<Value> {
         match event {
             Event::Json(value) => Some(value),
-            Event::Browse(BrowseEvent::Found(found)) => {
+            Event::Browse { generation, .. } if generation != self.browse_generation => None,
+            Event::Browse {
+                event: BrowseEvent::Found(found),
+                ..
+            } => {
                 let id = found.instance.clone();
                 self.peers.insert(id.clone(), found.clone());
                 Some(json!({
@@ -455,12 +537,19 @@ impl App {
                 "capabilities": {"airdrop": true, "supports_dvzip": found.flags & SUPPORTS_DVZIP != 0},
                 }))
             }
-            Event::Browse(BrowseEvent::Lost(id)) => {
+            Event::Browse {
+                event: BrowseEvent::Lost(id),
+                ..
+            } => {
                 self.peers.remove(&id);
                 Some(json!({"event": "device.lost", "peer_id": id}))
             }
-            Event::Receiver(event) => self.handle_receiver_event(*event),
+            Event::DiscoveryFinished { generation } if generation != self.browse_generation => None,
+            Event::DiscoveryFinished { .. } => Some(json!({"event": "discovery.finished"})),
+            Event::Receiver { generation, .. } if generation != self.receiver_generation => None,
+            Event::Receiver { event, .. } => self.handle_receiver_event(*event),
             Event::SenderProgress { transfer_id, event } => match event {
+                _ if !self.outgoing.contains_key(&transfer_id) => None,
                 SendEvent::Accepted => {
                     Some(json!({"event": "transfer.accepted", "transfer_id": transfer_id}))
                 }
@@ -476,7 +565,9 @@ impl App {
                 transfer_id,
                 result,
             } => {
-                self.outgoing.remove(&transfer_id);
+                if self.outgoing.remove(&transfer_id).is_none() {
+                    return None;
+                }
                 match result {
                     Ok(owly_airdrop::proto::sender::Outcome::Delivered) => {
                         Some(json!({"event": "transfer.completed", "transfer_id": transfer_id}))
@@ -503,15 +594,39 @@ impl App {
                 "model": request.sender_model_name,
             })),
             ReceiverEvent::Request(request) => {
-                let id = request.id;
+                let upstream_id = request.id;
+                if self.incoming_ids.contains_key(&upstream_id) {
+                    request.decline();
+                    return None;
+                }
+                let Some(id) = self.next_transfer_id.checked_add(1) else {
+                    request.decline();
+                    return Some(json!({
+                        "event": "backend.error",
+                        "message": "KDrop exhausted incoming transfer identifiers; restart the helper.",
+                    }));
+                };
+                if self.pending.contains_key(&id)
+                    || self.incoming_ids.values().any(|value| *value == id)
+                {
+                    request.decline();
+                    return Some(json!({
+                        "event": "backend.error",
+                        "message": "KDrop detected an incoming transfer identifier collision.",
+                    }));
+                }
+                self.next_transfer_id = id;
                 let (files, urls) = describe_offer(&request.ask.offer);
+                let sender_name = request.ask.sender_computer_name.clone();
+                let sender_model = request.ask.sender_model_name.clone();
                 self.pending.insert(id, request);
+                self.incoming_ids.insert(upstream_id, id);
                 Some(json!({
                     "event": "transfer.incoming",
                     "transfer_id": transfer_id_string(id),
                     "sender": {
-                        "name": self.pending.get(&id).map(|r| r.ask.sender_computer_name.clone()),
-                        "model": self.pending.get(&id).map(|r| r.ask.sender_model_name.clone()),
+                        "name": sender_name,
+                        "model": sender_model,
                     },
                     "files": files,
                     "urls": urls,
@@ -520,21 +635,37 @@ impl App {
                 }))
             }
             ReceiverEvent::Withdrawn { id } => {
-                self.pending.remove(&id);
-                Some(json!({"event": "transfer.withdrawn", "transfer_id": transfer_id_string(id)}))
+                let Some(public_id) = self.incoming_ids.remove(&id) else {
+                    return None;
+                };
+                if let Some(request) = self.pending.remove(&public_id) {
+                    request.decline();
+                }
+                Some(
+                    json!({"event": "transfer.withdrawn", "transfer_id": transfer_id_string(public_id)}),
+                )
             }
-            ReceiverEvent::Urls { id, urls } => Some(
-                json!({"event": "transfer.completed", "transfer_id": transfer_id_string(id), "urls": urls, "files": [], "automatically_opened": false}),
-            ),
-            ReceiverEvent::Received { id, paths } => Some(json!({
-                "event": "transfer.completed",
-                "transfer_id": transfer_id_string(id),
-                "files": paths.iter().map(|path| path.to_string_lossy().to_string()).collect::<Vec<_>>(),
-                "progress_available": false,
-            })),
-            ReceiverEvent::Failed { id, reason } => Some(
-                json!({"event": "transfer.failed", "transfer_id": transfer_id_string(id), "reason": reason}),
-            ),
+            ReceiverEvent::Urls { id, urls } => {
+                let public_id = self.incoming_ids.remove(&id)?;
+                Some(
+                    json!({"event": "transfer.completed", "transfer_id": transfer_id_string(public_id), "urls": urls, "files": [], "automatically_opened": false}),
+                )
+            }
+            ReceiverEvent::Received { id, paths } => {
+                let public_id = self.incoming_ids.remove(&id)?;
+                Some(json!({
+                    "event": "transfer.completed",
+                    "transfer_id": transfer_id_string(public_id),
+                    "files": paths.iter().map(|path| path.to_string_lossy().to_string()).collect::<Vec<_>>(),
+                    "progress_available": false,
+                }))
+            }
+            ReceiverEvent::Failed { id, reason } => {
+                let public_id = self.incoming_ids.remove(&id)?;
+                Some(
+                    json!({"event": "transfer.failed", "transfer_id": transfer_id_string(public_id), "reason": reason}),
+                )
+            }
         }
     }
 }
@@ -775,10 +906,26 @@ fn transfer_id_string(id: u64) -> String {
     id.to_string()
 }
 
+fn initial_transfer_id() -> u64 {
+    let bytes = Uuid::new_v4();
+    let random = u64::from_be_bytes(bytes.as_bytes()[..8].try_into().expect("UUID has 16 bytes"));
+    // Keep room for a long sequence while making a restarted helper's IDs
+    // overwhelmingly unlikely to overlap the previous process's IDs.
+    (random & ((1_u64 << 53) - 1)) | (1_u64 << 53)
+}
+
+fn validate_display_name(value: &str) -> Result<String, String> {
+    let value = value.trim();
+    if value.is_empty() || value.chars().count() > 128 || value.chars().any(char::is_control) {
+        return Err("display_name must be 1 to 128 characters without control characters".into());
+    }
+    Ok(value.to_string())
+}
+
 fn computer_name() -> String {
     std::env::var("KDROP_DEVICE_NAME")
         .ok()
-        .filter(|value| !value.trim().is_empty())
+        .and_then(|value| validate_display_name(&value).ok())
         .unwrap_or_else(|| "KDrop Linux".to_string())
 }
 

@@ -3,13 +3,17 @@
 #include <QObject>
 #include <QJsonObject>
 #include <QHash>
+#include <QElapsedTimer>
 #include <QProcess>
+#include <QProcessEnvironment>
 #include <QQueue>
 #include <QSet>
 #include <QStringList>
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
+
+#include <functional>
 
 class OwlyController final : public QObject
 {
@@ -19,10 +23,17 @@ class OwlyController final : public QObject
     Q_PROPERTY(bool radioStarting READ radioStarting NOTIFY radioStartingChanged)
     Q_PROPERTY(bool confirmationRequired READ confirmationRequired NOTIFY confirmationRequiredChanged)
     Q_PROPERTY(bool mockMode READ mockMode CONSTANT)
+    Q_PROPERTY(bool notificationsEnabled READ notificationsEnabled NOTIFY notificationsEnabledChanged)
+    Q_PROPERTY(bool minimizeToTray READ minimizeToTray NOTIFY minimizeToTrayChanged)
+    Q_PROPERTY(bool autostartEnabled READ autostartEnabled NOTIFY autostartEnabledChanged)
+    Q_PROPERTY(QString displayName READ displayName NOTIFY displayNameChanged)
+    Q_PROPERTY(bool displayNameSupported READ displayNameSupported CONSTANT)
     Q_PROPERTY(bool discovering READ discovering NOTIFY discoveringChanged)
     Q_PROPERTY(QString radioMode READ radioMode NOTIFY radioModeChanged)
     Q_PROPERTY(QString destination READ destination NOTIFY destinationChanged)
     Q_PROPERTY(int visibilityDurationSeconds READ visibilityDurationSeconds NOTIFY visibilityDurationSecondsChanged)
+    Q_PROPERTY(qint64 visibilityRemainingSeconds READ visibilityRemainingSeconds NOTIFY visibilityRemainingSecondsChanged)
+    Q_PROPERTY(int historyRetention READ historyRetention NOTIFY historyRetentionChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
     Q_PROPERTY(QVariantList transfers READ transfers NOTIFY transfersChanged)
@@ -37,10 +48,17 @@ public:
     bool radioStarting() const { return m_radioStarting; }
     bool confirmationRequired() const { return m_confirmationRequired; }
     bool mockMode() const { return m_mockMode; }
+    bool notificationsEnabled() const { return m_notificationsEnabled; }
+    bool minimizeToTray() const { return m_minimizeToTray; }
+    bool autostartEnabled() const { return m_autostartEnabled; }
+    QString displayName() const { return m_displayName; }
+    bool displayNameSupported() const { return true; }
     bool discovering() const { return m_discovering; }
     QString radioMode() const { return m_radioMode; }
     QString destination() const { return m_destination; }
     int visibilityDurationSeconds() const { return m_visibilityDurationSeconds; }
+    qint64 visibilityRemainingSeconds() const;
+    int historyRetention() const { return m_historyRetention; }
     QString error() const { return m_error; }
     QVariantList devices() const { return m_devices; }
     QVariantList transfers() const { return m_transfers; }
@@ -49,6 +67,12 @@ public:
     Q_INVOKABLE void probe();
     Q_INVOKABLE void setDestination(const QString &destination);
     Q_INVOKABLE void setVisibilityDurationSeconds(int seconds);
+    Q_INVOKABLE void setNotificationsEnabled(bool enabled);
+    Q_INVOKABLE void setMinimizeToTray(bool enabled);
+    Q_INVOKABLE void setAutostartEnabled(bool enabled);
+    Q_INVOKABLE void setDisplayName(const QString &name);
+    Q_INVOKABLE void setHistoryRetention(int count);
+    Q_INVOKABLE void resetSettings();
     Q_INVOKABLE void clearHistory();
     Q_INVOKABLE void removeHistoryEntry(const QString &historyId);
     Q_INVOKABLE void requestOpenReceivedFile(const QString &historyId, int index);
@@ -68,10 +92,16 @@ Q_SIGNALS:
     void radioActiveChanged();
     void radioStartingChanged();
     void confirmationRequiredChanged();
+    void notificationsEnabledChanged();
+    void minimizeToTrayChanged();
+    void autostartEnabledChanged();
+    void displayNameChanged();
     void discoveringChanged();
     void radioModeChanged();
     void destinationChanged();
     void visibilityDurationSecondsChanged();
+    void visibilityRemainingSecondsChanged();
+    void historyRetentionChanged();
     void errorChanged();
     void devicesChanged();
     void transfersChanged();
@@ -91,6 +121,7 @@ private:
 
     void ensureProcess();
     void loadPersistentState();
+    bool persistPreferences();
     void persistHistory();
     void addHistoryEntry(const QString &transferId, const QString &direction,
                          const QString &device, const QStringList &files,
@@ -100,8 +131,14 @@ private:
     bool boundHistory();
     void markActiveTransfersInterrupted();
     void publishHistoryChanged();
+    void resetVisibilityDeadline();
+    void clearVisibilityDeadline();
+    void updateVisibilityCountdown();
+    qint64 monotonicNowMilliseconds() const;
+    void setClockForTesting(std::function<qint64()> clock);
     QString deviceNameForPeer(const QString &peerId) const;
     QString transferState(const QString &transferId) const;
+    QProcessEnvironment helperProcessEnvironment() const;
     QString enqueueCommand(QJsonObject command);
     void flushCommands();
     void consumeOutput();
@@ -117,6 +154,8 @@ private:
 
     QProcess m_process;
     QTimer m_startupTimer;
+    QTimer m_visibilityTimer;
+    QElapsedTimer m_fallbackClock;
     QByteArray m_stdoutBuffer;
     QByteArray m_pendingCommandBytes;
     QQueue<QJsonObject> m_commands;
@@ -131,11 +170,19 @@ private:
     QString m_error;
     QString m_pendingStartRequestId;
     int m_visibilityDurationSeconds = 600;
+    int m_historyRetention = 100;
+    QString m_displayName = QStringLiteral("KDrop Linux");
+    qint64 m_visibilityDeadlineMilliseconds = 0;
+    qint64 m_lastVisibilityRemainingSeconds = 0;
+    std::function<qint64()> m_testClock;
     bool m_backendReady = false;
     bool m_radioActive = false;
     bool m_radioStarting = false;
     bool m_confirmationRequired = false;
     bool m_mockMode = false;
+    bool m_notificationsEnabled = true;
+    bool m_minimizeToTray = true;
+    bool m_autostartEnabled = false;
     bool m_discovering = false;
     bool m_shutdownRequested = false;
     bool m_closeWhenFlushed = false;

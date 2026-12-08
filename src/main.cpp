@@ -1,14 +1,18 @@
 #include "backend.h"
 #include "backend/owlycontroller.h"
 #include "platform/notifications.h"
+#include "platform/autostart.h"
 #include "platform/singleinstance.h"
 #include "platform/systemtray.h"
 
 #include <QCommandLineParser>
 #include <QCommandLineOption>
+#include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
+#include <QFileDialog>
+#include <QEvent>
 #include <QApplication>
 #include <QPointer>
 #include <QSet>
@@ -16,8 +20,39 @@
 #include <QVariantList>
 #include <QQmlContext>
 #include <QQmlApplicationEngine>
+#include <QLocale>
+#include <QTranslator>
+#include <QStandardPaths>
 #include <QDebug>
 #include <QWindow>
+
+namespace {
+class MinimizeToTrayFilter final : public QObject
+{
+public:
+    MinimizeToTrayFilter(OwlyController *controller, KDrop::Platform::SystemTray *tray)
+        : m_controller(controller), m_tray(tray) {}
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        Q_UNUSED(watched);
+        if (event->type() == QEvent::Close) {
+            if (m_controller && m_tray && m_controller->minimizeToTray() && m_tray->available()) {
+                if (auto *window = qobject_cast<QWindow *>(watched))
+                    window->hide();
+                return true;
+            }
+            QCoreApplication::quit();
+        }
+        return false;
+    }
+
+private:
+    OwlyController *m_controller;
+    KDrop::Platform::SystemTray *m_tray;
+};
+}
 
 namespace {
 constexpr qsizetype MaxSelectedFiles = 128;
@@ -61,12 +96,30 @@ int main(int argc, char *argv[])
     QApplication::setOrganizationDomain(QStringLiteral("github.com"));
     QApplication::setQuitOnLastWindowClosed(false);
 
+    QTranslator translator;
+    const QString localeName = QLocale::system().name();
+    const QString language = localeName.section(QLatin1Char('_'), 0, 0);
+    const QStringList translationCandidates = {
+        QStringLiteral(":/i18n/kdrop_%1.qm").arg(localeName),
+        QStringLiteral(":/i18n/kdrop_%1.qm").arg(language),
+        QStandardPaths::locate(QStandardPaths::GenericDataLocation,
+                               QStringLiteral("locale/%1/LC_MESSAGES/kdrop.qm").arg(language))
+    };
+    for (const QString &candidate : translationCandidates) {
+        if (!candidate.isEmpty() && translator.load(candidate)) {
+            app.installTranslator(&translator);
+            break;
+        }
+    }
+
     QCommandLineParser parser;
     parser.addHelpOption();
     QCommandLineOption mockOption(QStringLiteral("mock"), QObject::tr("Use deterministic mock diagnostics without accessing hardware."));
     QCommandLineOption sendOption(QStringLiteral("send"), QObject::tr("Choose a recipient for the selected local files."));
+    QCommandLineOption backgroundOption(QStringLiteral("background"), QObject::tr("Start minimized to the system tray."));
     parser.addOption(mockOption);
     parser.addOption(sendOption);
+    parser.addOption(backgroundOption);
     parser.addPositionalArgument(QStringLiteral("files"), QObject::tr("Local files to select for sending."), QStringLiteral("[files…]"));
     parser.process(app);
 
@@ -127,7 +180,47 @@ int main(int argc, char *argv[])
 
     KDrop::Platform::SystemTray tray(window);
     KDrop::Platform::Notifications notifications;
+    notifications.setEnabled(controller.notificationsEnabled());
+    tray.setVisibilityDuration(controller.visibilityDurationSeconds());
+    tray.setMockMode(controller.mockMode());
+    tray.setRadioActive(controller.radioActive());
+    tray.setStarting(controller.radioStarting());
+    tray.setDiscovering(controller.discovering());
+    tray.setError(controller.error());
+    auto *closeFilter = new MinimizeToTrayFilter(&controller, &tray);
+    closeFilter->setParent(&app);
+    if (window)
+        window->installEventFilter(closeFilter);
+    QObject::connect(&controller, &OwlyController::notificationsEnabledChanged,
+                     &notifications, [&controller, &notifications] {
+        notifications.setEnabled(controller.notificationsEnabled());
+    });
+    QObject::connect(&controller, &OwlyController::autostartEnabledChanged,
+                     &tray, [&controller, &tray] {
+        QString error;
+        if (!KDrop::Platform::Autostart::setEnabled(controller.autostartEnabled(), &error)) {
+            controller.setAutostartEnabled(false);
+            tray.setError(error);
+            return;
+        }
+        tray.setError({});
+    });
+    {
+        QString error;
+        if (!KDrop::Platform::Autostart::setEnabled(controller.autostartEnabled(), &error)) {
+            if (controller.autostartEnabled())
+                controller.setAutostartEnabled(false);
+            tray.setError(error);
+        }
+    }
     QSet<QString> pendingOfferIds;
+    const auto presentWindow = [window] {
+        if (window) {
+            window->show();
+            window->raise();
+            window->requestActivate();
+        }
+    };
     const bool mockMode = parser.isSet(mockOption);
 
     QObject::connect(&singleInstance, &KDrop::Platform::SingleInstance::openFilesRequested,
@@ -190,10 +283,11 @@ int main(int argc, char *argv[])
         }
     });
     QObject::connect(&controller, &OwlyController::transferCompleted, &notifications,
-                     [&notifications, &controller, &clearPendingOffer](const QString &id,
+                     [&notifications, &controller, &clearPendingOffer, &tray](const QString &id,
                                                                        const QStringList &paths,
                                                                        const QStringList &urls) {
         clearPendingOffer(id);
+        tray.setError({});
         if (paths.isEmpty())
             return;
         QStringList names;
@@ -207,6 +301,8 @@ int main(int argc, char *argv[])
         if (!id.isEmpty())
             notifications.showTransferFailure(message);
     });
+    QObject::connect(&controller, &OwlyController::transferFailed, &tray,
+                     [&tray](const QString &, const QString &message) { tray.setError(message); });
     QObject::connect(&notifications, &KDrop::Platform::Notifications::openReceivedFileRequested,
                      &app, [&controller](const QStringList &paths) {
         const QString destination = QDir(controller.destination()).canonicalPath();
@@ -247,17 +343,66 @@ int main(int argc, char *argv[])
             QDesktopServices::openUrl(QUrl::fromLocalFile(configured));
     });
     QObject::connect(&controller, &OwlyController::radioActiveChanged, &tray,
-                     [&controller, &tray, mockMode] { tray.setReceiving(controller.radioActive() && !mockMode); });
+                     [&controller, &tray] { tray.setReceiving(controller.radioActive()); });
+    QObject::connect(&controller, &OwlyController::radioStartingChanged, &tray,
+                     [&controller, &tray] { tray.setStarting(controller.radioStarting()); });
+    QObject::connect(&controller, &OwlyController::discoveringChanged, &tray,
+                     [&controller, &tray] { tray.setDiscovering(controller.discovering()); });
+    QObject::connect(&controller, &OwlyController::errorChanged, &tray,
+                     [&controller, &tray] { tray.setError(controller.error()); });
+    QObject::connect(&controller, &OwlyController::transfersChanged, &tray,
+                     [&controller, &tray] {
+        bool sending = false;
+        for (const QVariant &entry : controller.transfers()) {
+            const QVariantMap transfer = entry.toMap();
+            if (transfer.value(QStringLiteral("direction")).toString() == QStringLiteral("outgoing")) {
+                const QString state = transfer.value(QStringLiteral("state")).toString();
+                sending = state == QStringLiteral("sending") || state == QStringLiteral("transferring");
+                if (sending)
+                    break;
+            }
+        }
+        tray.setSending(sending);
+    });
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &controller, &OwlyController::shutdown);
-    QObject::connect(&tray, &KDrop::Platform::SystemTray::openRequested, &app, [window] {
-        if (window) {
-            window->show();
-            window->raise();
-            window->requestActivate();
+    QObject::connect(&tray, &KDrop::Platform::SystemTray::openRequested, &app, presentWindow);
+    QObject::connect(&tray, &KDrop::Platform::SystemTray::toggleRadioRequested,
+                     &controller, [&controller, window] {
+        if (controller.radioActive())
+            controller.stopRadio();
+        else {
+            // The UI owns any additional exclusive/unknown-mode consent.
+            // Present it before requesting start; never bypass confirmation.
+            if (window) {
+                window->show();
+                window->raise();
+                window->requestActivate();
+            }
+            controller.startRadio(controller.destination());
         }
     });
+    QObject::connect(&tray, &KDrop::Platform::SystemTray::visibilityDurationRequested,
+                     &controller, &OwlyController::setVisibilityDurationSeconds);
+    QObject::connect(&controller, &OwlyController::visibilityDurationSecondsChanged,
+                     &tray, [&controller, &tray] { tray.setVisibilityDuration(controller.visibilityDurationSeconds()); });
+    QObject::connect(&tray, &KDrop::Platform::SystemTray::sendFilesRequested,
+                     &app, [publishPendingFiles, presentWindow] {
+        const QStringList selected = QFileDialog::getOpenFileNames(nullptr, QObject::tr("Select files to send"));
+        if (selected.isEmpty())
+            return;
+        QStringList paths;
+        QList<QUrl> urls;
+        if (validateSelectedFiles(selected, &paths, &urls) && publishPendingFiles(paths))
+            presentWindow();
+    });
+    QObject::connect(&tray, &KDrop::Platform::SystemTray::openReceiveFolderRequested,
+                     &controller, &OwlyController::requestOpenReceiveFolder);
+    QObject::connect(&tray, &KDrop::Platform::SystemTray::settingsRequested,
+                     &tray, presentWindow);
     QObject::connect(&tray, &KDrop::Platform::SystemTray::quitRequested, &app, &QCoreApplication::quit);
     QObject::connect(&singleInstance, &KDrop::Platform::SingleInstance::activationRequested,
                      &tray, &KDrop::Platform::SystemTray::openRequested);
+    if (parser.isSet(backgroundOption) && controller.minimizeToTray() && tray.available() && window)
+        window->hide();
     return app.exec();
 }

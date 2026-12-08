@@ -1,6 +1,6 @@
 # ADR 0001: Backend integration boundary
 
-- Status: provisional, pending a proof-of-concept and KDE notification/authorization validation
+- Status: implemented for Phase 2; physical interoperability and crash/lease acceptance remain pending
 - Date: 2026-12-08
 
 ## Context
@@ -15,13 +15,13 @@ NekoDrop is a GPL-2.0 Windows application and its wireless driver work is platfo
 
 ## Decision
 
-Do not treat any CLI's terminal output as a stable structured event API. Prototype an adapter using Owly's public Rust library APIs (radio lease plus owly-airdrop receiver/sender events) behind a narrow, version-pinned backend process boundary. Keep an Omdrop-core adapter as a fallback candidate if its standalone distribution and non-Omarchy notification integration are demonstrated. Use owly doctor --json for diagnostics, since it is an explicit structured interface.
+Do not treat any CLI's terminal output as a stable structured event API. Use Owly's public Rust library APIs (radio lease plus owly-airdrop receiver/sender events) behind the version-pinned JSON-lines backend process boundary in `docs/BACKEND.md`. Omdrop remains a source-audited reference; KDrop does not link or redistribute it. Use Owly's structured diagnostics API and expose capability limits instead of inferring support from the UI.
 
-Before the adapter is considered production-ready, prove interactive accept/decline, sender cancellation, upload progress, multi-file integrity, radio ownership cleanup and crash recovery without interfering with an existing Owly lease. If the crate API cannot be safely wrapped and versioned, contribute a minimal stable IPC contract upstream rather than inventing CLI flags.
+The implementation has automated local IPC, controller and helper checks, but the acceptance items listed in `docs/HARDWARE.md` remain unverified on physical Apple devices and wireless hardware. Do not mark the application stable until authorized hardware acceptance proves native discovery, send/receive integrity, lease cleanup and Wi-Fi restoration. If the crate API cannot be safely wrapped and versioned, contribute a minimal stable IPC contract upstream rather than inventing CLI flags.
 
 ## Consequences
 
-- The current application scaffold claims no production transfer capability.
+- Production transfer operations are implemented behind an Owly adapter; hardware interoperability is not yet verified.
 - The C++ UI talks only to a backend abstraction; protocol and radio ownership remain outside QML.
 - Owly's radio up must be user initiated and ownership tracked. KDrop must never stop an unowned session.
 - Intel AX210 exclusive mode means Wi-Fi is interrupted for an application-owned session. No concurrent Wi-Fi or throughput claim is made.

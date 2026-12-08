@@ -18,16 +18,16 @@ jobs:
     steps:
       - name: Install Git for source checkout
         run: pacman -Syu --noconfirm --needed archlinux-keyring git
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install build dependencies
         run: pacman -Syu --noconfirm --needed archlinux-keyring base-devel cmake extra-cmake-modules git rust qt6-base qt6-declarative kirigami kstatusnotifieritem knotifications
       - name: Trust the checkout for CodeQL
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git -C "$GITHUB_WORKSPACE" rev-parse --show-toplevel
-      - uses: github/codeql-action/init@v4
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: cpp
           queries: security-extended
-      - uses: github/codeql-action/autobuild@v4
-      - uses: github/codeql-action/analyze@v4
+      - uses: github/codeql-action/autobuild@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

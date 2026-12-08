@@ -18,7 +18,37 @@ find_package(KF6Kirigami 6.0 REQUIRED)
 find_package(KF6Notifications 6.0 REQUIRED)
 find_package(KF6StatusNotifierItem 6.0 REQUIRED)
 find_program(CARGO_EXECUTABLE cargo REQUIRED)
+find_program(KDROP_LCONVERT_EXECUTABLE lconvert HINTS /usr/lib/qt6/bin REQUIRED)
+find_program(KDROP_LRELEASE_EXECUTABLE lrelease HINTS /usr/lib/qt6/bin REQUIRED)
 qt_policy(SET QTP0004 NEW)
+
+set(KDROP_TRANSLATION_DIR "${CMAKE_CURRENT_BINARY_DIR}/i18n")
+set(KDROP_TRANSLATION_QM_FILES)
+foreach(language IN ITEMS en pl)
+    if(language STREQUAL "pl")
+        set(locale pl_PL)
+    else()
+        set(locale en_US)
+    endif()
+    set(po_file "${CMAKE_CURRENT_SOURCE_DIR}/po/${language}.po")
+    set(ts_file "${KDROP_TRANSLATION_DIR}/kdrop_${language}.ts")
+    set(qm_file "${KDROP_TRANSLATION_DIR}/kdrop_${language}.qm")
+    list(APPEND KDROP_TRANSLATION_QM_FILES "${qm_file}")
+    add_custom_command(
+        OUTPUT "${qm_file}"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${KDROP_TRANSLATION_DIR}"
+        COMMAND "${KDROP_LCONVERT_EXECUTABLE}" -i "${po_file}" -o "${ts_file}"
+            -target-language "${locale}"
+        COMMAND "${KDROP_LRELEASE_EXECUTABLE}" "${ts_file}" -qm "${qm_file}"
+        DEPENDS "${po_file}"
+        VERBATIM
+    )
+    install(FILES "${qm_file}"
+        DESTINATION "${KDE_INSTALL_LOCALEDIR}/${language}/LC_MESSAGES"
+        RENAME kdrop.qm
+    )
+endforeach()
+add_custom_target(kdrop-translations ALL DEPENDS ${KDROP_TRANSLATION_QM_FILES})
 
 set(KDROP_CARGO_TARGET_DIR "${CMAKE_BINARY_DIR}/cargo-target")
 set(KDROP_HELPER_CARGO_OUTPUT "${KDROP_CARGO_TARGET_DIR}/release/kdrop-backend")
@@ -48,6 +78,7 @@ qt_add_executable(kdrop
     src/main.cpp
     src/backend.cpp src/backend.h
     src/backend/owlycontroller.cpp src/backend/owlycontroller.h
+    src/platform/autostart.cpp src/platform/autostart.h
     src/platform/systemtray.cpp src/platform/systemtray.h
     src/platform/notifications.cpp src/platform/notifications.h
     src/platform/singleinstance.cpp src/platform/singleinstance.h
@@ -63,7 +94,12 @@ target_link_libraries(kdrop PRIVATE
     Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Widgets
     KF6::Kirigami KF6::Notifications KF6::StatusNotifierItem
 )
-add_dependencies(kdrop kdrop-backend-helper)
+qt_add_resources(kdrop kdrop_translations
+    PREFIX "/i18n"
+    BASE "${KDROP_TRANSLATION_DIR}"
+    FILES ${KDROP_TRANSLATION_QM_FILES}
+)
+add_dependencies(kdrop kdrop-backend-helper kdrop-translations)
 target_compile_definitions(kdrop PRIVATE
     KDROP_BACKEND_INSTALL_PATH="${KDE_INSTALL_FULL_LIBEXECDIR}/kdrop-backend"
 )
@@ -99,6 +135,13 @@ if(BUILD_TESTING)
     )
     target_link_libraries(notification-sanitizer-test PRIVATE Qt6::Core Qt6::Test KF6::Notifications)
     add_test(NAME notification-sanitizer-test COMMAND notification-sanitizer-test)
+
+    qt_add_executable(autostart-test
+        tests/platform/autostart_test.cpp
+        src/platform/autostart.cpp src/platform/autostart.h
+    )
+    target_link_libraries(autostart-test PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME autostart-test COMMAND autostart-test)
 
     qt_add_executable(owly-controller-test
         tests/backend/owlycontroller_test.cpp

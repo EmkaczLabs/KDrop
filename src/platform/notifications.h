@@ -29,6 +29,7 @@ class Notifications final : public QObject
     Q_OBJECT
 public:
     explicit Notifications(QObject *parent = nullptr);
+    void setEnabled(bool enabled);
     void showIncomingOffer(const IncomingOffer &offer);
     void dismissIncomingOffer(const QString &requestId);
     void showTransferComplete(const QStringList &displayNames, const QStringList &receivedPaths,
@@ -43,6 +44,7 @@ Q_SIGNALS:
 
 private:
     QHash<QString, QPointer<::KNotification>> m_offers;
+    bool m_enabled = true;
 };
 
 } // namespace KDrop::Platform

@@ -20,6 +20,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
+#ifdef Q_OS_LINUX
+#include <time.h>
+#endif
 
 namespace {
 constexpr qsizetype MaxMessageBytes = 1024 * 1024;
@@ -36,13 +39,37 @@ constexpr int MaxHistoryTransferIdCharacters = 128;
 constexpr int MaxHistoryTimestampCharacters = 64;
 constexpr int MaxHistoryOmittedFileCount = 1000000;
 constexpr qsizetype MaxHistorySerializedBytes = 512 * 1024;
+constexpr int MinHistoryRetention = 1;
+constexpr int MaxHistoryRetention = MaxHistoryEntries;
 const QString DestinationSettingKey = QStringLiteral("receive/destination");
 const QString VisibilitySettingKey = QStringLiteral("receive/visibilityDurationSeconds");
+const QString NotificationsSettingKey = QStringLiteral("preferences/notificationsEnabled");
+const QString MinimizeToTraySettingKey = QStringLiteral("preferences/minimizeToTray");
+const QString AutostartSettingKey = QStringLiteral("preferences/autostartEnabled");
+const QString DisplayNameSettingKey = QStringLiteral("preferences/displayName");
+const QString HistoryRetentionSettingKey = QStringLiteral("transfers/historyRetention");
 const QString HistorySettingKey = QStringLiteral("transfers/history");
 
 bool validVisibilityDuration(int seconds)
 {
     return seconds == 0 || seconds == 600 || seconds == 1800;
+}
+
+bool validHistoryRetention(int count)
+{
+    return count >= MinHistoryRetention && count <= MaxHistoryRetention;
+}
+
+QString validatedDisplayName(const QString &name)
+{
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty() || trimmed.size() > 128)
+        return {};
+    for (const QChar character : trimmed) {
+        if (character.isNull() || character.category() == QChar::Other_Control)
+            return {};
+    }
+    return trimmed;
 }
 
 bool activeTransferStatus(const QString &status)
@@ -277,6 +304,9 @@ OwlyController::OwlyController(bool mockMode, QObject *parent)
     : QObject(parent)
     , m_mockMode(mockMode)
 {
+    m_fallbackClock.start();
+    m_visibilityTimer.setInterval(250);
+    connect(&m_visibilityTimer, &QTimer::timeout, this, &OwlyController::updateVisibilityCountdown);
     if (m_mockMode) {
         m_destination = defaultReceiveDestination();
         m_visibilityDurationSeconds = DefaultVisibilityDurationSeconds;
@@ -324,6 +354,10 @@ OwlyController::OwlyController(bool mockMode, QObject *parent)
         if (!m_devices.isEmpty()) {
             m_devices.clear();
             Q_EMIT devicesChanged();
+        }
+        if (!m_transfers.isEmpty()) {
+            m_transfers.clear();
+            Q_EMIT transfersChanged();
         }
         if (!m_shutdownRequested && m_error.isEmpty())
             setError(tr("The Owly backend stopped unexpectedly."));
@@ -376,10 +410,22 @@ void OwlyController::loadPersistentState()
     m_visibilityDurationSeconds = validVisibilityDuration(configuredDuration)
         ? configuredDuration : DefaultVisibilityDurationSeconds;
 
+    m_notificationsEnabled = settings.value(NotificationsSettingKey, true).toBool();
+    m_minimizeToTray = settings.value(MinimizeToTraySettingKey, true).toBool();
+    m_autostartEnabled = settings.value(AutostartSettingKey, false).toBool();
+    const QString configuredDisplayName = validatedDisplayName(
+        settings.value(DisplayNameSettingKey, QStringLiteral("KDrop Linux")).toString());
+    if (!configuredDisplayName.isEmpty())
+        m_displayName = configuredDisplayName;
+    const int configuredRetention = settings.value(HistoryRetentionSettingKey,
+                                                   MaxHistoryEntries).toInt();
+    m_historyRetention = validHistoryRetention(configuredRetention)
+        ? configuredRetention : MaxHistoryEntries;
+
     const QVariantList storedHistory = settings.value(HistorySettingKey).toList();
     bool changed = false;
     const int storedCount = static_cast<int>(
-        std::min<qsizetype>(storedHistory.size(), MaxHistoryEntries));
+        std::min<qsizetype>(storedHistory.size(), m_historyRetention));
     m_history.reserve(storedCount);
     for (int i = 0; i < storedCount; ++i) {
         const QVariantMap source = storedHistory.at(i).toMap();
@@ -402,7 +448,7 @@ void OwlyController::loadPersistentState()
         }
         m_history.append(entry);
     }
-    if (storedHistory.size() > MaxHistoryEntries)
+    if (storedHistory.size() > m_historyRetention)
         changed = true;
     changed |= boundHistory();
     if (changed)
@@ -417,16 +463,8 @@ void OwlyController::setDestination(const QString &destination)
     if (m_destination == cleaned)
         return;
     m_destination = cleaned;
-    if (!m_mockMode) {
-        QSettings settings;
-        bool saved = prepareSettings(settings);
-        if (saved) {
-            settings.setValue(DestinationSettingKey, m_destination);
-            saved = syncSettings(settings);
-        }
-        if (!saved)
-            setError(tr("Could not save private KDrop settings."));
-    }
+    if (!persistPreferences())
+        setError(tr("Could not save private KDrop settings."));
     Q_EMIT destinationChanged();
 }
 
@@ -435,17 +473,130 @@ void OwlyController::setVisibilityDurationSeconds(int seconds)
     if (!validVisibilityDuration(seconds) || m_visibilityDurationSeconds == seconds)
         return;
     m_visibilityDurationSeconds = seconds;
-    if (!m_mockMode) {
-        QSettings settings;
-        bool saved = prepareSettings(settings);
-        if (saved) {
-            settings.setValue(VisibilitySettingKey, seconds);
-            saved = syncSettings(settings);
-        }
-        if (!saved)
-            setError(tr("Could not save private KDrop settings."));
-    }
+    if (!persistPreferences())
+        setError(tr("Could not save private KDrop settings."));
     Q_EMIT visibilityDurationSecondsChanged();
+    if (m_radioActive)
+        resetVisibilityDeadline();
+}
+
+bool OwlyController::persistPreferences()
+{
+    if (m_mockMode)
+        return true;
+    QSettings settings;
+    if (!prepareSettings(settings))
+        return false;
+    settings.setValue(DestinationSettingKey, m_destination);
+    settings.setValue(VisibilitySettingKey, m_visibilityDurationSeconds);
+    settings.setValue(NotificationsSettingKey, m_notificationsEnabled);
+    settings.setValue(MinimizeToTraySettingKey, m_minimizeToTray);
+    settings.setValue(AutostartSettingKey, m_autostartEnabled);
+    settings.setValue(DisplayNameSettingKey, m_displayName);
+    settings.setValue(HistoryRetentionSettingKey, m_historyRetention);
+    return syncSettings(settings);
+}
+
+void OwlyController::setNotificationsEnabled(bool enabled)
+{
+    if (m_notificationsEnabled == enabled)
+        return;
+    m_notificationsEnabled = enabled;
+    if (!persistPreferences())
+        setError(tr("Could not save private KDrop settings."));
+    Q_EMIT notificationsEnabledChanged();
+}
+
+void OwlyController::setMinimizeToTray(bool enabled)
+{
+    if (m_minimizeToTray == enabled)
+        return;
+    m_minimizeToTray = enabled;
+    if (!persistPreferences())
+        setError(tr("Could not save private KDrop settings."));
+    Q_EMIT minimizeToTrayChanged();
+}
+
+void OwlyController::setAutostartEnabled(bool enabled)
+{
+    if (m_autostartEnabled == enabled)
+        return;
+    m_autostartEnabled = enabled;
+    if (!persistPreferences())
+        setError(tr("Could not save private KDrop settings."));
+    Q_EMIT autostartEnabledChanged();
+}
+
+void OwlyController::setDisplayName(const QString &name)
+{
+    const QString validated = validatedDisplayName(name);
+    if (validated.isEmpty() || m_displayName == validated)
+        return;
+    m_displayName = validated;
+    if (!persistPreferences())
+        setError(tr("Could not save private KDrop settings."));
+    Q_EMIT displayNameChanged();
+}
+
+void OwlyController::setHistoryRetention(int count)
+{
+    if (!validHistoryRetention(count) || m_historyRetention == count)
+        return;
+    m_historyRetention = count;
+    const bool pruned = boundHistory();
+    if (!persistPreferences())
+        setError(tr("Could not save private KDrop settings."));
+    if (pruned) {
+        persistHistory();
+        publishHistoryChanged();
+    }
+    Q_EMIT historyRetentionChanged();
+}
+
+void OwlyController::resetSettings()
+{
+    const QString defaultDestination = defaultReceiveDestination();
+    const bool destinationChangedValue = m_destination != defaultDestination;
+    const bool visibilityChangedValue = m_visibilityDurationSeconds != DefaultVisibilityDurationSeconds;
+    const bool notificationsChangedValue = !m_notificationsEnabled;
+    const bool minimizeChangedValue = !m_minimizeToTray;
+    const bool autostartChangedValue = m_autostartEnabled;
+    const bool displayNameChangedValue = m_displayName != QStringLiteral("KDrop Linux");
+    const bool retentionChangedValue = m_historyRetention != MaxHistoryEntries;
+
+    m_destination = defaultDestination;
+    m_visibilityDurationSeconds = DefaultVisibilityDurationSeconds;
+    m_notificationsEnabled = true;
+    m_minimizeToTray = true;
+    m_autostartEnabled = false;
+    m_displayName = QStringLiteral("KDrop Linux");
+    m_historyRetention = MaxHistoryEntries;
+    const bool pruned = boundHistory();
+
+    if (!persistPreferences())
+        setError(tr("Could not save private KDrop settings."));
+    if (pruned)
+        persistHistory();
+
+    if (destinationChangedValue)
+        Q_EMIT destinationChanged();
+    if (visibilityChangedValue) {
+        Q_EMIT visibilityDurationSecondsChanged();
+        if (m_radioActive)
+            resetVisibilityDeadline();
+    }
+    if (notificationsChangedValue)
+        Q_EMIT notificationsEnabledChanged();
+    if (minimizeChangedValue)
+        Q_EMIT minimizeToTrayChanged();
+    if (autostartChangedValue)
+        Q_EMIT autostartEnabledChanged();
+    if (displayNameChangedValue)
+        Q_EMIT displayNameChanged();
+    if (retentionChangedValue)
+        Q_EMIT historyRetentionChanged();
+    if (pruned)
+        publishHistoryChanged();
 }
 
 void OwlyController::clearHistory()
@@ -615,8 +766,8 @@ void OwlyController::updateHistoryForTransfer(const QString &transferId, const Q
 bool OwlyController::boundHistory()
 {
     const QVariantList original = m_history;
-    if (m_history.size() > MaxHistoryEntries)
-        m_history = m_history.mid(0, MaxHistoryEntries);
+    if (m_history.size() > m_historyRetention)
+        m_history = m_history.mid(0, m_historyRetention);
     while (!m_history.isEmpty() && serializedHistorySize(m_history) > MaxHistorySerializedBytes)
         m_history.removeLast();
 
@@ -681,6 +832,13 @@ QString OwlyController::transferState(const QString &transferId) const
         : found->toMap().value(QStringLiteral("state")).toString();
 }
 
+QProcessEnvironment OwlyController::helperProcessEnvironment() const
+{
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    environment.insert(QStringLiteral("KDROP_DEVICE_NAME"), m_displayName);
+    return environment;
+}
+
 void OwlyController::ensureProcess()
 {
     if (m_mockMode)
@@ -699,6 +857,7 @@ void OwlyController::ensureProcess()
     m_pendingCommandBytes.clear();
     m_closeWhenFlushed = false;
     m_process.setProcessChannelMode(QProcess::SeparateChannels);
+    m_process.setProcessEnvironment(helperProcessEnvironment());
     m_process.start(program, {});
     m_startupTimer.start(5000);
 }
@@ -832,6 +991,7 @@ void OwlyController::handleMessage(const QJsonObject &message)
             Q_EMIT radioModeChanged();
         }
         setRadioActive(true);
+        resetVisibilityDeadline();
         setConfirmationRequired(false);
         if (message.contains(QStringLiteral("destination"))) {
             setDestination(message.value(QStringLiteral("destination")).toString());
@@ -1048,7 +1208,8 @@ void OwlyController::startRadio(const QString &destination)
         return;
     }
     m_pendingStartRequestId = enqueueCommand({{QStringLiteral("command"), QStringLiteral("start")},
-                                              {QStringLiteral("destination"), destination}});
+                                              {QStringLiteral("destination"), destination},
+                                              {QStringLiteral("display_name"), m_displayName}});
 }
 
 void OwlyController::confirmRadioStart()
@@ -1067,17 +1228,20 @@ void OwlyController::confirmRadioStart()
                            {QStringLiteral("request_id"), requestId},
                            {QStringLiteral("mode"), QStringLiteral("mock")},
                            {QStringLiteral("destination"), m_destination},
+                           {QStringLiteral("display_name"), m_displayName},
                            {QStringLiteral("simulated"), true}});
         });
         return;
     }
     m_pendingStartRequestId = enqueueCommand({{QStringLiteral("command"), QStringLiteral("start")},
                                               {QStringLiteral("destination"), m_destination},
+                                              {QStringLiteral("display_name"), m_displayName},
                                               {QStringLiteral("confirm_exclusive"), true}});
 }
 
 void OwlyController::stopRadio()
 {
+    clearVisibilityDeadline();
     if (m_mockMode) {
         ++m_mockDiscoveryGeneration;
         m_pendingStartRequestId.clear();
@@ -1368,6 +1532,77 @@ void OwlyController::setRadioActive(bool active)
         return;
     m_radioActive = active;
     Q_EMIT radioActiveChanged();
+    if (!active)
+        clearVisibilityDeadline();
+}
+
+qint64 OwlyController::visibilityRemainingSeconds() const
+{
+    if (!m_radioActive || m_visibilityDeadlineMilliseconds <= 0)
+        return 0;
+    const qint64 remaining = m_visibilityDeadlineMilliseconds - monotonicNowMilliseconds();
+    return remaining <= 0 ? 0 : (remaining + 999) / 1000;
+}
+
+qint64 OwlyController::monotonicNowMilliseconds() const
+{
+    if (m_testClock)
+        return m_testClock();
+#ifdef Q_OS_LINUX
+    timespec time{};
+    if (::clock_gettime(CLOCK_BOOTTIME, &time) == 0)
+        return static_cast<qint64>(time.tv_sec) * 1000 + time.tv_nsec / 1000000;
+#endif
+    return m_fallbackClock.elapsed();
+}
+
+void OwlyController::setClockForTesting(std::function<qint64()> clock)
+{
+    m_testClock = std::move(clock);
+}
+
+void OwlyController::resetVisibilityDeadline()
+{
+    const qint64 oldRemaining = m_lastVisibilityRemainingSeconds;
+    if (!m_radioActive || m_visibilityDurationSeconds == 0) {
+        m_visibilityDeadlineMilliseconds = 0;
+        m_visibilityTimer.stop();
+    } else {
+        m_visibilityDeadlineMilliseconds = monotonicNowMilliseconds()
+            + static_cast<qint64>(m_visibilityDurationSeconds) * 1000;
+        m_visibilityTimer.start();
+    }
+    m_lastVisibilityRemainingSeconds = visibilityRemainingSeconds();
+    if (oldRemaining != m_lastVisibilityRemainingSeconds)
+        Q_EMIT visibilityRemainingSecondsChanged();
+}
+
+void OwlyController::clearVisibilityDeadline()
+{
+    const qint64 oldRemaining = m_lastVisibilityRemainingSeconds;
+    m_visibilityDeadlineMilliseconds = 0;
+    m_visibilityTimer.stop();
+    m_lastVisibilityRemainingSeconds = 0;
+    if (oldRemaining != 0)
+        Q_EMIT visibilityRemainingSecondsChanged();
+}
+
+void OwlyController::updateVisibilityCountdown()
+{
+    if (!m_radioActive || m_visibilityDeadlineMilliseconds <= 0) {
+        clearVisibilityDeadline();
+        return;
+    }
+    if (monotonicNowMilliseconds() >= m_visibilityDeadlineMilliseconds) {
+        clearVisibilityDeadline();
+        stopRadio();
+        return;
+    }
+    const qint64 remaining = visibilityRemainingSeconds();
+    if (remaining != m_lastVisibilityRemainingSeconds) {
+        m_lastVisibilityRemainingSeconds = remaining;
+        Q_EMIT visibilityRemainingSecondsChanged();
+    }
 }
 
 void OwlyController::setRadioStarting(bool starting)

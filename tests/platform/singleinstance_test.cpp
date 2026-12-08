@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QLocalSocket>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
@@ -44,6 +45,33 @@ private Q_SLOTS:
         QList<QUrl> tooMany;
         tooMany.fill(QUrl::fromLocalFile(QStringLiteral("/tmp/file")), 129);
         QVERIFY(!KDrop::Platform::SingleInstance::forward(tooMany));
+    }
+
+    void rejectsMalformedTrailingAndOversizedIpcFrames()
+    {
+        KDrop::Platform::SingleInstance primary;
+        QSignalSpy activation(&primary, &KDrop::Platform::SingleInstance::activationRequested);
+        QSignalSpy opened(&primary, &KDrop::Platform::SingleInstance::openFilesRequested);
+        QCOMPARE(primary.startOrForward(), KDrop::Platform::SingleInstance::StartResult::PrimaryInstance);
+
+        const auto sendRaw = [](const QByteArray &frame) {
+            QLocalSocket socket;
+            socket.connectToServer(KDrop::Platform::SingleInstance::serverName(), QIODevice::WriteOnly);
+            if (!socket.waitForConnected(1000))
+                return false;
+            if (socket.write(frame) != frame.size())
+                return false;
+            return socket.waitForBytesWritten(3000);
+        };
+
+        QVERIFY(sendRaw(QByteArrayLiteral("{not-json}\n")));
+        QTest::qWait(20);
+        QVERIFY(sendRaw(QByteArrayLiteral("{\"command\":\"show\"}\nextra")));
+        QTest::qWait(20);
+        QVERIFY(sendRaw(QByteArray(1024 * 1024 + 1, 'x')));
+        QTest::qWait(20);
+        QCOMPARE(activation.count(), 0);
+        QCOMPARE(opened.count(), 0);
     }
 
     void endpointUsesAbsolutePrivateRuntimePath()

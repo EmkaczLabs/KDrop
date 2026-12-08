@@ -90,26 +90,41 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    function stageDroppedFiles(urls) {
+        const paths = urls.map(url => root.localPathFromUrl(url)).filter(path => path.length > 0)
+        if (paths.length > 0)
+            root.pendingFilePaths = root.pendingFilePaths.concat(paths)
+    }
+
+    function controllerValue(name, fallback) {
+        const value = root.airDrop[name]
+        return value === undefined || value === null ? fallback : value
+    }
+
+    function controllerHasMethod(name) {
+        return typeof root.airDrop[name] === "function"
+    }
+
+    function controllerSet(name, value) {
+        const setter = root.airDrop[name]
+        if (typeof setter === "function") {
+            if (arguments.length === 1)
+                setter()
+            else
+                setter(value)
+        }
+    }
+
+    function visibilityDurationLabel(seconds) {
+        if (Number(seconds) === 0)
+            return qsTr("Until disabled")
+        if (Number(seconds) === 1800)
+            return qsTr("30 minutes")
+        return qsTr("10 minutes")
+    }
+
     readonly property var activeTransferStates: ["waiting", "accepted", "sending", "transferring"]
     readonly property var activeTransfers: airDrop.transfers.filter(item => activeTransferStates.includes(item.state))
-    property double visibilityDeadlineMs: 0
-    property int visibilityRemainingSeconds: 0
-    property bool visibilityExpiryRequested: false
-
-    function updateVisibilityCountdown() {
-        visibilityTimer.stop()
-        visibilityDeadlineMs = 0
-        visibilityRemainingSeconds = 0
-        visibilityExpiryRequested = false
-        if (!root.airDrop.radioActive || root.airDrop.visibilityDurationSeconds === 0)
-            return
-        const duration = Number(root.airDrop.visibilityDurationSeconds)
-        if (!Number.isFinite(duration) || duration <= 0)
-            return
-        visibilityDeadlineMs = Date.now() + duration * 1000
-        visibilityRemainingSeconds = duration
-        visibilityTimer.start()
-    }
 
     function formatRemainingTime(seconds) {
         const minutes = Math.floor(seconds / 60)
@@ -137,37 +152,6 @@ Kirigami.ApplicationWindow {
             if (root.airDrop.destination.length > 0)
                 root.selectedDestination = root.airDrop.destination
         }
-        function onRadioActiveChanged() {
-            root.updateVisibilityCountdown()
-        }
-        function onVisibilityDurationSecondsChanged() {
-            if (root.airDrop.radioActive)
-                root.updateVisibilityCountdown()
-        }
-    }
-
-    Timer {
-        id: visibilityTimer
-        interval: 1000
-        repeat: true
-        onTriggered: {
-            if (!root.airDrop.radioActive || root.airDrop.visibilityDurationSeconds === 0) {
-                stop()
-                root.visibilityRemainingSeconds = 0
-                root.visibilityDeadlineMs = 0
-                return
-            }
-            const remaining = Math.ceil((root.visibilityDeadlineMs - Date.now()) / 1000)
-            if (remaining <= 0) {
-                stop()
-                root.visibilityRemainingSeconds = 0
-                root.visibilityDeadlineMs = 0
-                root.visibilityExpiryRequested = true
-                root.airDrop.stopRadio()
-                return
-            }
-            root.visibilityRemainingSeconds = remaining
-        }
     }
 
     pageStack.initialPage: Kirigami.ScrollablePage {
@@ -189,11 +173,27 @@ Kirigami.ApplicationWindow {
                     text: qsTr("Send and receive with Apple devices")
                     wrapMode: Text.Wrap
                 }
+                RowLayout {
+                    Layout.fillWidth: true
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: qsTr("KDrop is in early development. Check your wireless adapter before using AirDrop features.")
+                    }
                 QQC2.Label {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     color: Kirigami.Theme.disabledTextColor
-                    text: qsTr("KDrop is in early development. Check your wireless adapter before using AirDrop features.")
+                    text: root.simulationMode
+                          ? qsTr("Drop files here to stage them for a simulated send. Choose a demo device after discovery.")
+                          : qsTr("Drop files here to stage them for sending. Choose a nearby device after discovery.")
+                }
+                    QQC2.Button {
+                        text: qsTr("Settings")
+                        icon.name: "settings-configure"
+                        onClicked: root.pageStack.push(settingsPageComponent)
+                    }
                 }
             }
 
@@ -462,24 +462,13 @@ Kirigami.ApplicationWindow {
                                 Layout.fillWidth: true
                                 QQC2.Label {
                                     Layout.fillWidth: true
-                                    text: qsTr("Visibility duration")
+                                    text: qsTr("Default visibility duration: %1")
+                                          .arg(root.visibilityDurationLabel(root.airDrop.visibilityDurationSeconds))
                                 }
-                                QQC2.ComboBox {
-                                    id: visibilityDurationChoice
-                                    textRole: "label"
-                                    valueRole: "seconds"
-                                    model: [
-                                        { label: qsTr("10 minutes"), seconds: 600 },
-                                        { label: qsTr("30 minutes"), seconds: 1800 },
-                                        { label: qsTr("Until disabled"), seconds: 0 }
-                                    ]
-                                    currentValue: root.airDrop.visibilityDurationSeconds
-                                    Accessible.name: qsTr("Default AirDrop visibility duration")
-                                    onActivated: {
-                                        root.airDrop.setVisibilityDurationSeconds(Number(currentValue))
-                                        if (root.airDrop.radioActive)
-                                            root.updateVisibilityCountdown()
-                                    }
+                                QQC2.Button {
+                                    text: qsTr("Configure")
+                                    icon.name: "settings-configure"
+                                    onClicked: root.pageStack.push(settingsPageComponent)
                                 }
                             }
                             QQC2.Label {
@@ -492,10 +481,12 @@ Kirigami.ApplicationWindow {
                             QQC2.Label {
                                 Layout.fillWidth: true
                                 visible: root.airDrop.radioActive && root.airDrop.visibilityDurationSeconds > 0
-                                text: root.visibilityExpiryRequested
-                                      ? qsTr("Visibility expired; stopping AirDrop…")
-                                      : qsTr("Visible for %1").arg(root.formatRemainingTime(root.visibilityRemainingSeconds))
-                                Accessible.name: qsTr("AirDrop visibility ends in %1").arg(root.formatRemainingTime(root.visibilityRemainingSeconds))
+                                text: root.airDrop.visibilityRemainingSeconds === 0
+                                      ? qsTr("Timed visibility is starting…")
+                                      : qsTr("Visible for %1").arg(root.formatRemainingTime(root.airDrop.visibilityRemainingSeconds))
+                                Accessible.name: root.airDrop.visibilityRemainingSeconds === 0
+                                                ? qsTr("Timed AirDrop visibility is starting")
+                                                : qsTr("AirDrop visibility ends in %1").arg(root.formatRemainingTime(root.airDrop.visibilityRemainingSeconds))
                             }
                             QQC2.Label {
                                 Layout.fillWidth: true
@@ -809,6 +800,45 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    DropArea {
+        id: fileDropArea
+        anchors.fill: parent
+        z: 100
+        onDropped: drop => {
+            if (!drop.hasUrls)
+                return
+            root.stageDroppedFiles(drop.urls)
+            drop.acceptProposedAction()
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            visible: fileDropArea.containsDrag
+            color: Kirigami.Theme.backgroundColor
+            opacity: 0.94
+            border.width: Kirigami.Units.largeSpacing
+            border.color: Kirigami.Theme.highlightColor
+
+            ColumnLayout {
+                anchors.centerIn: parent
+                Kirigami.Icon {
+                    Layout.alignment: Qt.AlignHCenter
+                    source: "document-import"
+                    implicitWidth: Kirigami.Units.iconSizes.large
+                    implicitHeight: Kirigami.Units.iconSizes.large
+                }
+                Kirigami.Heading {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: qsTr("Drop files to stage them for sending")
+                }
+                QQC2.Label {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: qsTr("You will choose a device before any transfer starts.")
+                }
+            }
+        }
+    }
+
     Component {
         id: historyPageComponent
 
@@ -965,6 +995,231 @@ Kirigami.ApplicationWindow {
                 }
 
             }
+        }
+    }
+
+    Component {
+        id: settingsPageComponent
+
+        Kirigami.ScrollablePage {
+            id: settingsPage
+            title: qsTr("Settings")
+            padding: Kirigami.Units.largeSpacing
+
+            ColumnLayout {
+                width: settingsPage.availableWidth
+                spacing: Kirigami.Units.largeSpacing
+
+                Kirigami.Heading {
+                    Layout.fillWidth: true
+                    level: 1
+                    text: qsTr("Settings")
+                }
+
+                QQC2.Frame {
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        anchors.fill: parent
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            level: 2
+                            text: qsTr("Visibility")
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: qsTr("This sets the duration used when you explicitly start AirDrop. Settings never start the radio.")
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                text: qsTr("Default visibility duration")
+                            }
+                            QQC2.ComboBox {
+                                textRole: "label"
+                                valueRole: "seconds"
+                                model: [
+                                    { label: qsTr("10 minutes"), seconds: 600 },
+                                    { label: qsTr("30 minutes"), seconds: 1800 },
+                                    { label: qsTr("Until disabled"), seconds: 0 }
+                                ]
+                                currentValue: root.airDrop.visibilityDurationSeconds
+                                Accessible.name: qsTr("Default AirDrop visibility duration")
+                                onActivated: root.airDrop.setVisibilityDurationSeconds(Number(currentValue))
+                            }
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            visible: root.airDrop.radioActive && root.airDrop.visibilityDurationSeconds > 0
+                            color: Kirigami.Theme.disabledTextColor
+                            text: qsTr("Current session ends in %1").arg(root.formatRemainingTime(root.airDrop.visibilityRemainingSeconds))
+                        }
+                    }
+                }
+
+                QQC2.Frame {
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        anchors.fill: parent
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            level: 2
+                            text: qsTr("Desktop integration")
+                        }
+                        QQC2.CheckBox {
+                            Layout.fillWidth: true
+                            text: qsTr("Show desktop notifications")
+                            checked: Boolean(root.controllerValue("notificationsEnabled", false))
+                            enabled: root.controllerHasMethod("setNotificationsEnabled")
+                            onToggled: root.controllerSet("setNotificationsEnabled", checked)
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            visible: !root.controllerHasMethod("setNotificationsEnabled")
+                            wrapMode: Text.Wrap
+                            color: Kirigami.Theme.disabledTextColor
+                            text: qsTr("Notification preferences are not available in this build.")
+                        }
+                        QQC2.CheckBox {
+                            Layout.fillWidth: true
+                            text: qsTr("Keep KDrop running in the system tray when the window closes")
+                            checked: Boolean(root.controllerValue("minimizeToTray", false))
+                            enabled: root.controllerHasMethod("setMinimizeToTray")
+                            onToggled: root.controllerSet("setMinimizeToTray", checked)
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            visible: !root.controllerHasMethod("setMinimizeToTray")
+                            wrapMode: Text.Wrap
+                            color: Kirigami.Theme.disabledTextColor
+                            text: qsTr("Close-to-tray preference is not available in this build.")
+                        }
+                        QQC2.CheckBox {
+                            Layout.fillWidth: true
+                            text: qsTr("Start KDrop automatically when I sign in")
+                            checked: Boolean(root.controllerValue("autostartEnabled", false))
+                            enabled: root.controllerHasMethod("setAutostartEnabled")
+                            onToggled: root.controllerSet("setAutostartEnabled", checked)
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            color: Kirigami.Theme.disabledTextColor
+                            text: qsTr("Autostart launches KDrop only. AirDrop stays off until you start it yourself.")
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            visible: !root.controllerHasMethod("setAutostartEnabled")
+                            wrapMode: Text.Wrap
+                            color: Kirigami.Theme.disabledTextColor
+                            text: qsTr("Autostart preference is not available in this build.")
+                        }
+                    }
+                }
+
+                QQC2.Frame {
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        anchors.fill: parent
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            level: 2
+                            text: qsTr("Device identity")
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: qsTr("A custom display name is only offered when the selected backend supports it.")
+                        }
+                        QQC2.TextField {
+                            Layout.fillWidth: true
+                            visible: Boolean(root.controllerValue("displayNameSupported", false))
+                            enabled: root.controllerHasMethod("setDisplayName")
+                            text: String(root.controllerValue("displayName", ""))
+                            placeholderText: qsTr("Device display name")
+                            Accessible.name: qsTr("AirDrop display name")
+                            onEditingFinished: root.controllerSet("setDisplayName", text)
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            visible: Boolean(root.controllerValue("displayNameSupported", false))
+                            wrapMode: Text.Wrap
+                            color: Kirigami.Theme.disabledTextColor
+                            text: qsTr("Display name changes apply the next time AirDrop starts.")
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            visible: !Boolean(root.controllerValue("displayNameSupported", false))
+                            color: Kirigami.Theme.disabledTextColor
+                            text: qsTr("Custom display name is not supported by this backend.")
+                        }
+                    }
+                }
+
+                QQC2.Frame {
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        anchors.fill: parent
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            level: 2
+                            text: qsTr("Transfer history")
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: qsTr("Choose how many recent records to retain. Removing records never deletes files.")
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                text: qsTr("History records to keep")
+                            }
+                            QQC2.SpinBox {
+                                from: 1
+                                to: 100
+                                value: Number(root.controllerValue("historyRetention", 100))
+                                enabled: root.controllerHasMethod("setHistoryRetention")
+                                Accessible.name: qsTr("Number of transfer history records to keep")
+                                onValueModified: root.controllerSet("setHistoryRetention", value)
+                            }
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    QQC2.Button {
+                        text: qsTr("Restore defaults")
+                        icon.name: "edit-reset"
+                        enabled: root.controllerHasMethod("resetSettings")
+                        onClicked: resetSettingsDialog.open()
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: !root.controllerHasMethod("resetSettings")
+                        wrapMode: Text.Wrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: qsTr("Restoring all settings is not available in this build.")
+                    }
+                }
+            }
+        }
+    }
+
+    QQC2.Dialog {
+        id: resetSettingsDialog
+        title: qsTr("Restore default settings?")
+        modal: true
+        standardButtons: QQC2.Dialog.Yes | QQC2.Dialog.Cancel
+        onAccepted: root.controllerSet("resetSettings")
+
+        QQC2.Label {
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: qsTr("This restores KDrop preferences and preserves transfer history. It does not start or stop AirDrop.")
         }
     }
 

@@ -74,9 +74,19 @@ Notifications::Notifications(QObject *parent)
 {
 }
 
+void Notifications::setEnabled(bool enabled)
+{
+    m_enabled = enabled;
+    if (!enabled) {
+        const auto ids = m_offers.keys();
+        for (const QString &id : ids)
+            dismissIncomingOffer(id);
+    }
+}
+
 void Notifications::showIncomingOffer(const IncomingOffer &offer)
 {
-    if (offer.requestId.isEmpty() || offer.requestId.size() > 128)
+    if (!m_enabled || offer.requestId.isEmpty() || offer.requestId.size() > 128)
         return;
     dismissIncomingOffer(offer.requestId);
     auto *notification = new KNotification(u"incomingTransfer"_s, KNotification::Persistent, this);
@@ -108,9 +118,15 @@ void Notifications::showIncomingOffer(const IncomingOffer &offer)
     auto *decline = notification->addAction(tr("Decline"));
     const QString id = offer.requestId;
     connect(accept, &KNotificationAction::activated, this, [this, id] {
+        if (!m_enabled || !m_offers.contains(id))
+            return;
+        dismissIncomingOffer(id);
         Q_EMIT acceptRequested(id);
     });
     connect(decline, &KNotificationAction::activated, this, [this, id] {
+        if (!m_enabled || !m_offers.contains(id))
+            return;
+        dismissIncomingOffer(id);
         Q_EMIT declineRequested(id);
     });
     m_offers.insert(offer.requestId, notification);
@@ -132,6 +148,8 @@ void Notifications::dismissIncomingOffer(const QString &requestId)
 void Notifications::showTransferComplete(const QStringList &displayNames, const QStringList &receivedPaths,
                                          const QString &destination)
 {
+    if (!m_enabled)
+        return;
     auto *notification = new KNotification(u"transferComplete"_s, KNotification::CloseOnTimeout, this);
     notification->setTitle(tr("AirDrop transfer complete"));
     QStringList visibleNames;
@@ -157,6 +175,8 @@ void Notifications::showTransferComplete(const QStringList &displayNames, const 
 
 void Notifications::showTransferFailure(const QString &message)
 {
+    if (!m_enabled)
+        return;
     auto *notification = new KNotification(u"transferFailed"_s, KNotification::CloseOnTimeout, this);
     notification->setTitle(tr("AirDrop transfer failed"));
     notification->setText(sanitizeNotificationText(message, 1024));

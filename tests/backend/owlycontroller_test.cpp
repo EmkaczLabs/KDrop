@@ -55,6 +55,98 @@ private Q_SLOTS:
         QCOMPARE(reloaded.visibilityDurationSeconds(), 1800);
     }
 
+    void phaseTwoPreferencesPersistValidateAndReset()
+    {
+        const QString defaultDestination = QDir(QDir::homePath()).filePath(QStringLiteral("Downloads/AirDrop"));
+        {
+            OwlyController controller;
+            controller.setNotificationsEnabled(false);
+            controller.setMinimizeToTray(false);
+            controller.setAutostartEnabled(true);
+            controller.setDisplayName(QString::fromUtf8("Büro Mac 🖥️"));
+            controller.setHistoryRetention(17);
+
+            QCOMPARE(controller.displayName(), QString::fromUtf8("Büro Mac 🖥️"));
+            QCOMPARE(controller.helperProcessEnvironment().value(QStringLiteral("KDROP_DEVICE_NAME")),
+                     controller.displayName());
+            QCOMPARE(controller.historyRetention(), 17);
+            controller.setHistoryRetention(0);
+            controller.setHistoryRetention(101);
+            controller.setDisplayName(QStringLiteral("   "));
+            controller.setDisplayName(QString(129, QLatin1Char('x')));
+            controller.setDisplayName(QStringLiteral("bad\nname"));
+            QCOMPARE(controller.historyRetention(), 17);
+            QCOMPARE(controller.displayName(), QString::fromUtf8("Büro Mac 🖥️"));
+        }
+
+        {
+            OwlyController reloaded;
+            QVERIFY(!reloaded.notificationsEnabled());
+            QVERIFY(!reloaded.minimizeToTray());
+            QVERIFY(reloaded.autostartEnabled());
+            QCOMPARE(reloaded.displayName(), QString::fromUtf8("Büro Mac 🖥️"));
+            QCOMPARE(reloaded.historyRetention(), 17);
+
+            reloaded.resetSettings();
+            QCOMPARE(reloaded.destination(), defaultDestination);
+            QCOMPARE(reloaded.visibilityDurationSeconds(), 600);
+            QVERIFY(reloaded.notificationsEnabled());
+            QVERIFY(reloaded.minimizeToTray());
+            QVERIFY(!reloaded.autostartEnabled());
+            QCOMPARE(reloaded.displayName(), QStringLiteral("KDrop Linux"));
+            QCOMPARE(reloaded.historyRetention(), 100);
+        }
+    }
+
+    void visibilityCountdownUsesFakeBootClockAndStopsAtExpiry()
+    {
+        qint64 nowMs = 10'000;
+        OwlyController controller(true);
+        controller.setClockForTesting([&nowMs] { return nowMs; });
+        controller.setVisibilityDurationSeconds(600);
+        controller.startRadio(QStringLiteral("/tmp/kdrop-mock"));
+        QTRY_VERIFY(controller.confirmationRequired());
+        controller.confirmRadioStart();
+        QTRY_VERIFY(controller.radioActive());
+        QCOMPARE(controller.visibilityRemainingSeconds(), qint64(600));
+
+        nowMs += 30'001;
+        controller.updateVisibilityCountdown();
+        QCOMPARE(controller.visibilityRemainingSeconds(), qint64(570));
+
+        controller.setVisibilityDurationSeconds(1800);
+        QCOMPARE(controller.visibilityRemainingSeconds(), qint64(1800));
+        nowMs += 1'799'001;
+        controller.updateVisibilityCountdown();
+        QCOMPARE(controller.visibilityRemainingSeconds(), qint64(1));
+        QVERIFY(controller.radioActive());
+
+        nowMs += 1'000;
+        controller.updateVisibilityCountdown();
+        QVERIFY(!controller.radioActive());
+        QCOMPARE(controller.visibilityRemainingSeconds(), qint64(0));
+        QCOMPARE(controller.m_process.state(), QProcess::NotRunning);
+        QVERIFY(controller.m_commands.isEmpty());
+    }
+
+    void untilDisabledVisibilityDoesNotExpireOnFakeClockJump()
+    {
+        qint64 nowMs = 1'000;
+        OwlyController controller(true);
+        controller.setClockForTesting([&nowMs] { return nowMs; });
+        controller.setVisibilityDurationSeconds(0);
+        controller.startRadio(QStringLiteral("/tmp/kdrop-mock"));
+        QTRY_VERIFY(controller.confirmationRequired());
+        controller.confirmRadioStart();
+        QTRY_VERIFY(controller.radioActive());
+
+        nowMs += 10LL * 24 * 60 * 60 * 1000;
+        controller.updateVisibilityCountdown();
+        QVERIFY(controller.radioActive());
+        QCOMPARE(controller.visibilityRemainingSeconds(), qint64(0));
+        controller.stopRadio();
+    }
+
     void settingsAndHistoryFileArePrivate()
     {
 #ifdef Q_OS_UNIX

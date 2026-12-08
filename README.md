@@ -16,7 +16,7 @@ KDrop is an independent open-source project. It is not affiliated with Apple or 
 
 ## Current functionality
 
-The app can display Owly's read-only hardware report, request a user-confirmed radio session, discover nearby AirDrop peers, send selected files, and present incoming offers for explicit approval. The `--send` entry point stages selected files until the user chooses a peer. It stays resident in the system tray and forwards activation to one running process. Receive folder and visibility-duration preferences persist, and a bounded transfer history is stored with owner-only permissions. Mock mode provides a fully simulated session with sample devices, offers, and transfer states. It never uses the radio or network and never reads or writes transfer files. Device-name, notification, tray and autostart preferences are not available; BLE-assisted receiver wake is unsupported. Receive progress is indeterminate; send progress counts compressed archive bytes as reported by Owly.
+The app can display Owly's read-only hardware report, request a user-confirmed radio session, discover nearby AirDrop peers, send selected files, and present incoming offers for explicit approval. The `--send` entry point stages selected files until the user chooses a peer. It provides a system-tray menu, one-instance activation, KDE notifications with incoming-offer actions, and a Dolphin “Send with KDrop” action. Receive folder, visibility duration, device name, notification, tray, autostart and history-retention preferences are configurable. Mock mode provides deterministic simulated devices, offers, and transfer states; it never acquires the radio or sends or receives file contents. BLE-assisted receiver wake, Contacts Only authorization, and receive progress are unsupported by the pinned Owly API. Send progress counts compressed archive bytes as reported by Owly.
 
 This differs from LocalSend: KDrop aims to appear in Apple's native AirDrop interface and speak Apple's AirDrop protocol over AWDL. LocalSend requires its application on both devices and uses its own protocol. KDrop does not implement LocalSend.
 
@@ -52,7 +52,11 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), [architecture](docs/ARCHITECTURE.md), a
 
 ## Screenshots
 
-No application screenshots are published yet. Current visuals are not represented as implemented features.
+These are captures of the running application in deterministic mock mode. They show the current KDE light and dark appearance, not radio discovery or physical transfers.
+
+| Light | Dark |
+|---|---|
+| ![KDrop in labeled mock mode, light appearance](docs/screenshots/kdrop-mock-light.png) | ![KDrop in labeled mock mode, dark appearance](docs/screenshots/kdrop-mock-dark.png) |
 
 ## Upstream acknowledgments
 
