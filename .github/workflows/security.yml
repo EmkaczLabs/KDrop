@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
-        run: pacman -Syu --noconfirm --needed archlinux-keyring base-devel cmake extra-cmake-modules rust qt6-base qt6-declarative kirigami kstatusnotifieritem knotifications
+        run: pacman -Syu --noconfirm --needed archlinux-keyring base-devel cmake extra-cmake-modules git rust qt6-base qt6-declarative kirigami kstatusnotifieritem knotifications
       - uses: github/codeql-action/init@v4
         with:
           languages: cpp
