@@ -40,66 +40,66 @@ msgctxt "Backend|"
 msgid "Mock data only; no radio was inspected or changed."
 msgstr ""
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:95
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:139
 #, qt-format
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Incoming AirDrop offer from %1"
 msgstr ""
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:100
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:144
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Shared link"
 msgstr ""
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:107
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:151
 msgctxt "KDrop::Platform::Notifications|"
 msgid "File name unavailable"
 msgstr ""
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:108
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:152
 #, qt-format
 msgctxt "KDrop::Platform::Notifications|"
 msgid "%1 (%2)"
 msgstr ""
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:111
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:159
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:155
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:202
 #, qt-format
 msgctxt "KDrop::Platform::Notifications|"
 msgid "and %1 more files"
 msgstr ""
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:117
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:161
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Accept"
 msgstr ""
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:118
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:162
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Decline"
 msgstr ""
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:154
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:197
 msgctxt "KDrop::Platform::Notifications|"
 msgid "AirDrop transfer complete"
 msgstr ""
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:164
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:207
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Open files"
 msgstr ""
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:164
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:207
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Open file"
 msgstr ""
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:165
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:208
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Open containing folder"
 msgstr ""
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:181
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:224
 msgctxt "KDrop::Platform::Notifications|"
 msgid "AirDrop transfer failed"
 msgstr ""
@@ -1347,25 +1347,30 @@ msgstr ""
 
 #: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:95
 msgctxt "QObject|"
-msgid "A different autostart entry already uses KDrop's entry path."
+msgid "The existing autostart entry exceeds the supported size."
 msgstr ""
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:103
+#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:102
 msgctxt "QObject|"
-msgid "Could not remove the autostart entry."
+msgid "A different autostart entry already uses KDrop's entry path."
 msgstr ""
 
 #: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:110
 msgctxt "QObject|"
-msgid "Could not create a private autostart directory."
+msgid "Could not remove the autostart entry."
 msgstr ""
 
 #: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:117
 msgctxt "QObject|"
+msgid "Could not create a private autostart directory."
+msgstr ""
+
+#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:124
+msgctxt "QObject|"
 msgid "Could not locate the KDrop executable."
 msgstr ""
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:136
+#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:143
 msgctxt "QObject|"
 msgid "Could not write the autostart entry atomically."
 msgstr ""

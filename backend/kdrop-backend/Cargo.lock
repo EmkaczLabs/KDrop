@@ -482,6 +482,7 @@ dependencies = [
 name = "kdrop-backend"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "nix",
  "owly-airdrop",
  "owly-radio",

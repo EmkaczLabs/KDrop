@@ -79,6 +79,7 @@ qt_add_executable(kdrop
     src/backend.cpp src/backend.h
     src/backend/owlycontroller.cpp src/backend/owlycontroller.h
     src/platform/autostart.cpp src/platform/autostart.h
+    src/platform/receivedfileopener.cpp src/platform/receivedfileopener.h
     src/platform/systemtray.cpp src/platform/systemtray.h
     src/platform/notifications.cpp src/platform/notifications.h
     src/platform/singleinstance.cpp src/platform/singleinstance.h
@@ -142,6 +143,13 @@ if(BUILD_TESTING)
     )
     target_link_libraries(autostart-test PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME autostart-test COMMAND autostart-test)
+
+    qt_add_executable(received-file-opener-test
+        tests/platform/receivedfileopener_test.cpp
+        src/platform/receivedfileopener.cpp src/platform/receivedfileopener.h
+    )
+    target_link_libraries(received-file-opener-test PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME received-file-opener-test COMMAND received-file-opener-test)
 
     qt_add_executable(owly-controller-test
         tests/backend/owlycontroller_test.cpp

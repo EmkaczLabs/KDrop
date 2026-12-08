@@ -69,14 +69,56 @@ QString sanitizeNotificationText(const QString &text, qsizetype maxLength)
     return clean;
 }
 
+IncomingOfferActionRouter::IncomingOfferActionRouter(QObject *parent)
+    : QObject(parent)
+{
+}
+
+void IncomingOfferActionRouter::setEnabled(bool enabled)
+{
+    m_enabled = enabled;
+    if (!m_enabled)
+        m_pendingOffers.clear();
+}
+
+bool IncomingOfferActionRouter::registerOffer(const QString &requestId)
+{
+    if (!m_enabled || requestId.isEmpty() || requestId.size() > 128
+        || m_pendingOffers.size() >= 128 || m_pendingOffers.contains(requestId))
+        return false;
+    m_pendingOffers.insert(requestId);
+    return true;
+}
+
+void IncomingOfferActionRouter::dismissOffer(const QString &requestId)
+{
+    m_pendingOffers.remove(requestId);
+}
+
+bool IncomingOfferActionRouter::dispatch(const QString &requestId, bool accept)
+{
+    if (!m_enabled || !m_pendingOffers.remove(requestId))
+        return false;
+    if (accept)
+        Q_EMIT acceptRequested(requestId);
+    else
+        Q_EMIT declineRequested(requestId);
+    return true;
+}
+
 Notifications::Notifications(QObject *parent)
     : QObject(parent)
 {
+    connect(&m_offerActionRouter, &IncomingOfferActionRouter::acceptRequested,
+            this, &Notifications::acceptRequested);
+    connect(&m_offerActionRouter, &IncomingOfferActionRouter::declineRequested,
+            this, &Notifications::declineRequested);
 }
 
 void Notifications::setEnabled(bool enabled)
 {
     m_enabled = enabled;
+    m_offerActionRouter.setEnabled(enabled);
     if (!enabled) {
         const auto ids = m_offers.keys();
         for (const QString &id : ids)
@@ -89,6 +131,8 @@ void Notifications::showIncomingOffer(const IncomingOffer &offer)
     if (!m_enabled || offer.requestId.isEmpty() || offer.requestId.size() > 128)
         return;
     dismissIncomingOffer(offer.requestId);
+    if (!m_offerActionRouter.registerOffer(offer.requestId))
+        return;
     auto *notification = new KNotification(u"incomingTransfer"_s, KNotification::Persistent, this);
     notification->setAutoDelete(true);
     notification->setTitle(sanitizeNotificationText(
@@ -118,28 +162,27 @@ void Notifications::showIncomingOffer(const IncomingOffer &offer)
     auto *decline = notification->addAction(tr("Decline"));
     const QString id = offer.requestId;
     connect(accept, &KNotificationAction::activated, this, [this, id] {
-        if (!m_enabled || !m_offers.contains(id))
-            return;
-        dismissIncomingOffer(id);
-        Q_EMIT acceptRequested(id);
+        if (m_offerActionRouter.dispatch(id, true))
+            dismissIncomingOffer(id);
     });
     connect(decline, &KNotificationAction::activated, this, [this, id] {
-        if (!m_enabled || !m_offers.contains(id))
-            return;
-        dismissIncomingOffer(id);
-        Q_EMIT declineRequested(id);
+        if (m_offerActionRouter.dispatch(id, false))
+            dismissIncomingOffer(id);
     });
     m_offers.insert(offer.requestId, notification);
     const QPointer<KNotification> trackedNotification(notification);
     connect(notification, &KNotification::closed, this, [this, id, trackedNotification] {
-        if (m_offers.value(id) == trackedNotification)
+        if (m_offers.value(id) == trackedNotification) {
             m_offers.remove(id);
+            m_offerActionRouter.dismissOffer(id);
+        }
     });
     notification->sendEvent();
 }
 
 void Notifications::dismissIncomingOffer(const QString &requestId)
 {
+    m_offerActionRouter.dismissOffer(requestId);
     const auto notification = m_offers.take(requestId);
     if (notification)
         notification->close();

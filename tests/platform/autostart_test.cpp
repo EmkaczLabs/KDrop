@@ -105,6 +105,22 @@ private Q_SLOTS:
         QVERIFY(QFile::remove(directory));
     }
 
+    void boundsReadsOfExistingAutostartEntries()
+    {
+        const QString path = Autostart::entryPath();
+        QFile entry(path);
+        QVERIFY(entry.open(QIODevice::WriteOnly));
+        const QByteArray oversized(64 * 1024 + 1, 'x');
+        QCOMPARE(entry.write(oversized), qint64(oversized.size()));
+        entry.close();
+
+        QString error;
+        QVERIFY(!Autostart::setEnabled(true, &error));
+        QVERIFY(error.contains(QStringLiteral("supported size")));
+        QVERIFY(entry.open(QIODevice::ReadOnly));
+        QCOMPARE(entry.readAll(), oversized);
+    }
+
 private:
     QTemporaryDir m_configRoot;
 };

@@ -1,8 +1,10 @@
 #include "../../src/platform/notifications.h"
 
 #include <QTest>
+#include <QSignalSpy>
 
 using KDrop::Platform::sanitizeNotificationText;
+using KDrop::Platform::IncomingOfferActionRouter;
 
 class NotificationSanitizerTest final : public QObject
 {
@@ -36,6 +38,43 @@ private Q_SLOTS:
         QCOMPARE(shortBound.size(), qsizetype(3));
         QCOMPARE(sanitizeNotificationText(QStringLiteral("text"), 0), QString{});
         QCOMPARE(sanitizeNotificationText(QStringLiteral("text"), -1), QString{});
+    }
+
+    void notificationActionsAreOneShotAndBoundToLiveOffers()
+    {
+        IncomingOfferActionRouter router;
+        QSignalSpy accepted(&router, &IncomingOfferActionRouter::acceptRequested);
+        QSignalSpy declined(&router, &IncomingOfferActionRouter::declineRequested);
+        QVERIFY(accepted.isValid());
+        QVERIFY(declined.isValid());
+
+        QVERIFY(router.registerOffer(QStringLiteral("offer-accept")));
+        QVERIFY(router.registerOffer(QStringLiteral("offer-decline")));
+        QVERIFY(router.dispatch(QStringLiteral("offer-accept"), true));
+        QVERIFY(router.dispatch(QStringLiteral("offer-decline"), false));
+        QVERIFY(!router.dispatch(QStringLiteral("offer-accept"), false));
+        QVERIFY(!router.dispatch(QStringLiteral("stale-offer"), true));
+        QCOMPARE(accepted.size(), 1);
+        QCOMPARE(accepted.constFirst().constFirst().toString(), QStringLiteral("offer-accept"));
+        QCOMPARE(declined.size(), 1);
+        QCOMPARE(declined.constFirst().constFirst().toString(), QStringLiteral("offer-decline"));
+    }
+
+    void disabledOrDismissedOffersCannotBeAuthorizedFromNotifications()
+    {
+        IncomingOfferActionRouter router;
+        QSignalSpy accepted(&router, &IncomingOfferActionRouter::acceptRequested);
+        QSignalSpy declined(&router, &IncomingOfferActionRouter::declineRequested);
+        QVERIFY(router.registerOffer(QStringLiteral("dismissed")));
+        router.dismissOffer(QStringLiteral("dismissed"));
+        QVERIFY(!router.dispatch(QStringLiteral("dismissed"), true));
+
+        QVERIFY(router.registerOffer(QStringLiteral("disabled")));
+        router.setEnabled(false);
+        QVERIFY(!router.dispatch(QStringLiteral("disabled"), true));
+        QVERIFY(!router.registerOffer(QStringLiteral("disabled-while-off")));
+        QCOMPARE(accepted.size(), 0);
+        QCOMPARE(declined.size(), 0);
     }
 };
 

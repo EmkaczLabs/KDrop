@@ -85,11 +85,18 @@ bool Autostart::setEnabled(bool enabled, QString *error)
         return false;
     }
     constexpr auto ownershipMarker = "X-KDrop-Managed=true";
+    constexpr qint64 maxExistingEntryBytes = 64 * 1024;
     bool isManagedEntry = false;
     if (existing.exists()) {
         QFile current(path);
-        if (current.open(QIODevice::ReadOnly))
-            isManagedEntry = current.readAll().contains(ownershipMarker);
+        if (current.open(QIODevice::ReadOnly)) {
+            if (current.size() > maxExistingEntryBytes) {
+                if (error)
+                    *error = QObject::tr("The existing autostart entry exceeds the supported size.");
+                return false;
+            }
+            isManagedEntry = current.read(maxExistingEntryBytes + 1).contains(ownershipMarker);
+        }
         if (enabled && !isManagedEntry) {
             if (error)
                 *error = QObject::tr("A different autostart entry already uses KDrop's entry path.");

@@ -4,6 +4,7 @@
 #include "platform/autostart.h"
 #include "platform/singleinstance.h"
 #include "platform/systemtray.h"
+#include "platform/receivedfileopener.h"
 
 #include <QCommandLineParser>
 #include <QCommandLineOption>
@@ -305,27 +306,17 @@ int main(int argc, char *argv[])
                      [&tray](const QString &, const QString &message) { tray.setError(message); });
     QObject::connect(&notifications, &KDrop::Platform::Notifications::openReceivedFileRequested,
                      &app, [&controller](const QStringList &paths) {
-        const QString destination = QDir(controller.destination()).canonicalPath();
-        if (destination.isEmpty())
-            return;
-        const QString prefix = destination + QDir::separator();
         for (const auto &path : paths) {
-            const QFileInfo info(path);
-            const QString canonical = info.canonicalFilePath();
-            if (!info.isFile() || info.isSymLink() || canonical.isEmpty() || !canonical.startsWith(prefix))
+            const QString canonical = KDrop::Platform::containedReceivedFilePath(path, controller.destination());
+            if (canonical.isEmpty())
                 continue;
             QDesktopServices::openUrl(QUrl::fromLocalFile(canonical));
         }
     });
     QObject::connect(&controller, &OwlyController::openReceivedFileRequested,
                      &app, [&controller](const QString &path) {
-        const QString destination = QDir(controller.destination()).canonicalPath();
-        if (destination.isEmpty())
-            return;
-        const QString canonical = QFileInfo(path).canonicalFilePath();
-        const QFileInfo info(path);
-        if (info.isFile() && !info.isSymLink() && !canonical.isEmpty()
-            && canonical.startsWith(destination + QDir::separator())) {
+        const QString canonical = KDrop::Platform::containedReceivedFilePath(path, controller.destination());
+        if (!canonical.isEmpty()) {
             QDesktopServices::openUrl(QUrl::fromLocalFile(canonical));
         }
     });

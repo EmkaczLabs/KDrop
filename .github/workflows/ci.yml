@@ -10,6 +10,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     container: archlinux:latest
+    timeout-minutes: 45
     steps:
       - name: Install Git for source checkout
         run: pacman -Syu --noconfirm --needed archlinux-keyring git
@@ -24,3 +25,34 @@ jobs:
         run: cmake --build build --target kdrop_qmllint
       - name: Test
         run: ctest --test-dir build --output-on-failure
+      - name: Build package from the checked-out revision
+        run: |
+          sed -i "s|git+https://github.com/EmkaczLabs/KDrop.git#branch=main|git+file://${GITHUB_WORKSPACE}#commit=${GITHUB_SHA}|" PKGBUILD
+          mkdir -p "$RUNNER_TEMP/kdrop-packages"
+          useradd --create-home builder
+          chown -R builder:builder "$GITHUB_WORKSPACE" "$RUNNER_TEMP/kdrop-packages"
+          runuser -u builder -- env PKGDEST="$RUNNER_TEMP/kdrop-packages" makepkg --noconfirm --cleanbuild --clean --force
+        working-directory: packaging
+      - name: Install, launch, and remove package on the hosted runner
+        shell: bash
+        run: |
+          package_file=$(find "$RUNNER_TEMP/kdrop-packages" -maxdepth 1 -name '*.pkg.tar.zst' -print -quit)
+          test -n "$package_file"
+          pacman --noconfirm -U "$package_file"
+          test -x /usr/bin/kdrop
+          test -x /usr/lib/libexec/kdrop-backend
+          test -f /usr/share/kio/servicemenus/kdrop-send.desktop
+          test -f /usr/share/locale/pl/LC_MESSAGES/kdrop.qm
+          /usr/lib/libexec/kdrop-backend </dev/null >"$RUNNER_TEMP/kdrop-backend-ready.json"
+          python -c 'import json, pathlib, sys; event=json.loads(pathlib.Path(sys.argv[1]).read_text()); assert event["event"] == "backend.ready" and event["radio_owned"] is False' "$RUNNER_TEMP/kdrop-backend-ready.json"
+          mkdir -p "$RUNNER_TEMP/kdrop-runtime"
+          chmod 700 "$RUNNER_TEMP/kdrop-runtime"
+          set +e
+          XDG_RUNTIME_DIR="$RUNNER_TEMP/kdrop-runtime" QT_QPA_PLATFORM=offscreen timeout 4s /usr/bin/kdrop --mock >"$RUNNER_TEMP/kdrop-mock.log" 2>&1
+          mock_status=$?
+          set -e
+          test "$mock_status" -eq 124
+          test ! -s "$RUNNER_TEMP/kdrop-mock.log"
+          pacman --noconfirm -R kdrop-git
+          test ! -e /usr/bin/kdrop
+          test ! -e /usr/lib/libexec/kdrop-backend

@@ -51,66 +51,66 @@ msgctxt "Backend|"
 msgid "Mock data only; no radio was inspected or changed."
 msgstr "Tylko dane testowe; nie sprawdzono ani nie zmieniono radia."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:95
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:139
 #, qt-format
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Incoming AirDrop offer from %1"
 msgstr "Przychodząca oferta AirDrop od %1"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:100
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:144
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Shared link"
 msgstr "Udostępniony odnośnik"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:107
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:151
 msgctxt "KDrop::Platform::Notifications|"
 msgid "File name unavailable"
 msgstr "Nazwa pliku niedostępna"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:108
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:152
 #, qt-format
 msgctxt "KDrop::Platform::Notifications|"
 msgid "%1 (%2)"
 msgstr "%1 (%2)"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:111
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:159
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:155
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:202
 #, qt-format
 msgctxt "KDrop::Platform::Notifications|"
 msgid "and %1 more files"
 msgstr "i jeszcze %1 plików"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:117
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:161
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Accept"
 msgstr "Akceptuj"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:118
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:162
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Decline"
 msgstr "Odrzuć"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:154
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:197
 msgctxt "KDrop::Platform::Notifications|"
 msgid "AirDrop transfer complete"
 msgstr "Transfer AirDrop zakończony"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:164
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:207
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Open files"
 msgstr "Otwórz pliki"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:164
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:207
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Open file"
 msgstr "Otwórz plik"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:165
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:208
 msgctxt "KDrop::Platform::Notifications|"
 msgid "Open containing folder"
 msgstr "Otwórz folder zawierający plik"
 
-#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:181
+#: ../home/emkacz/Projects/KDrop/src/platform/notifications.cpp:224
 msgctxt "KDrop::Platform::Notifications|"
 msgid "AirDrop transfer failed"
 msgstr "Transfer AirDrop nie powiódł się"
@@ -1418,7 +1418,8 @@ msgstr "Nie można znaleźć katalogu konfiguracji użytkownika."
 #: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:55
 msgctxt "QObject|"
 msgid "The user configuration path is not a regular directory."
-msgstr "Ścieżka katalogu konfiguracji użytkownika nie jest prawidłowym katalogiem."
+msgstr ""
+"Ścieżka katalogu konfiguracji użytkownika nie jest prawidłowym katalogiem."
 
 #: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:61
 msgctxt "QObject|"
@@ -1442,25 +1443,30 @@ msgstr "Ścieżka wpisu autostartu nie wskazuje zwykłego pliku."
 
 #: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:95
 msgctxt "QObject|"
+msgid "The existing autostart entry exceeds the supported size."
+msgstr "Istniejący wpis autostartu przekracza dozwolony rozmiar."
+
+#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:102
+msgctxt "QObject|"
 msgid "A different autostart entry already uses KDrop's entry path."
 msgstr "Inny wpis autostartu już używa ścieżki wpisu KDrop."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:103
+#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:110
 msgctxt "QObject|"
 msgid "Could not remove the autostart entry."
 msgstr "Nie można usunąć wpisu autostartu."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:110
+#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:117
 msgctxt "QObject|"
 msgid "Could not create a private autostart directory."
 msgstr "Nie można utworzyć prywatnego katalogu autostartu."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:117
+#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:124
 msgctxt "QObject|"
 msgid "Could not locate the KDrop executable."
 msgstr "Nie można znaleźć pliku wykonywalnego KDrop."
 
-#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:136
+#: ../home/emkacz/Projects/KDrop/src/platform/autostart.cpp:143
 msgctxt "QObject|"
 msgid "Could not write the autostart entry atomically."
 msgstr "Nie można atomowo zapisać wpisu autostartu."

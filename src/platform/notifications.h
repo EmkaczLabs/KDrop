@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QHash>
 #include <QPointer>
+#include <QSet>
 #include <QStringList>
 
 class KNotification;
@@ -20,6 +21,27 @@ struct IncomingOffer {
  * maxLength is measured in UTF-16 code units, including a truncation ellipsis.
  */
 QString sanitizeNotificationText(const QString &text, qsizetype maxLength = 1024);
+
+/** Enforces one-shot, live-offer notification action routing independently of
+ * KDE's notification-server action objects. */
+class IncomingOfferActionRouter final : public QObject
+{
+    Q_OBJECT
+public:
+    explicit IncomingOfferActionRouter(QObject *parent = nullptr);
+    void setEnabled(bool enabled);
+    bool registerOffer(const QString &requestId);
+    void dismissOffer(const QString &requestId);
+    bool dispatch(const QString &requestId, bool accept);
+
+Q_SIGNALS:
+    void acceptRequested(const QString &requestId);
+    void declineRequested(const QString &requestId);
+
+private:
+    QSet<QString> m_pendingOffers;
+    bool m_enabled = true;
+};
 
 /** KDE notification presentation only. The backend remains responsible for
  * authorization and must bind requestId to a live, unexpired request.
@@ -44,6 +66,7 @@ Q_SIGNALS:
 
 private:
     QHash<QString, QPointer<::KNotification>> m_offers;
+    IncomingOfferActionRouter m_offerActionRouter;
     bool m_enabled = true;
 };
 
