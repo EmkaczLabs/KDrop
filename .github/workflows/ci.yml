@@ -43,7 +43,8 @@ jobs:
           test -x /usr/bin/kdrop
           test -x /usr/lib/libexec/kdrop-backend
           test -f /usr/share/kio/servicemenus/kdrop-send.desktop
-          test -f /usr/share/locale/pl/LC_MESSAGES/kdrop.qm
+          translation_file=$(find /usr/share/locale/pl* -type f -path '*/LC_MESSAGES/kdrop.qm' -print -quit)
+          test -n "$translation_file"
           /usr/lib/libexec/kdrop-backend </dev/null >"$RUNNER_TEMP/kdrop-backend-ready.json"
           python -c 'import json, pathlib, sys; event=json.loads(pathlib.Path(sys.argv[1]).read_text()); assert event["event"] == "backend.ready" and event["radio_owned"] is False' "$RUNNER_TEMP/kdrop-backend-ready.json"
           mkdir -p "$RUNNER_TEMP/kdrop-runtime"
