@@ -36,7 +36,7 @@ jobs:
       - name: Install, launch, and remove package on the hosted runner
         shell: bash
         run: |
-          package_file=$(find "$RUNNER_TEMP/kdrop-packages" -maxdepth 1 -name '*.pkg.tar.zst' -print -quit)
+          package_file=$(find "$RUNNER_TEMP/kdrop-packages" -maxdepth 1 -name 'kdrop-git-[0-9]*.pkg.tar.zst' -print -quit)
           test -n "$package_file"
           pacman --noconfirm -U "$package_file"
           test -x /usr/bin/kdrop
