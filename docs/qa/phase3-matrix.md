@@ -1,57 +1,52 @@
 # Phase 3 acceptance matrix
 
 Updated: 2026-12-08  
-Source revision: `19a5f1a` (`Harden outgoing file snapshots`).
+Source revision: `main` (Phase 3 continuation after `065e417`).
 
-This matrix separates user-reported physical results from automated checks performed by the project. Mock mode and CI do not establish AirDrop interoperability. No radio operation was performed during this review.
+This matrix separates physical hardware and Plasma desktop observations from automated checks. Mock mode and CI do not establish AirDrop interoperability.
 
-## Baseline reported by the user
+## Baseline reported previously
 
-The user reported that the installed production application launched, an iPhone discovered KDrop at least once, and multiple real photos transferred from the iPhone into KDrop. The user also reported inconsistent iPhone discovery of KDrop, no iPhone discovery for outgoing sends, incoming discovery failing after restarting the app, broken Settings back navigation, and KDE notifications that appeared not to work. These are historical user reports; none was rerun on revision `19a5f1a`.
+The user previously reported that `owly` CLI transferred two PNG files and an earlier installed KDrop build received multiple photos from an iPhone, alongside inconsistent iPhone discovery, no outgoing discovery, incoming discovery failing after restarting KDrop, broken Settings navigation, and non-working KDE notifications.
 
-## Application and automated evidence
+## Automated evidence
 
-| Requirement | Evidence at `19a5f1a` | Status |
+| Requirement | Evidence | Status |
 | --- | --- | --- |
-| Settings navigation, Escape/back and duplicate-page handling | QML navigation fixes and regression tests; QML lint passes | Automated pass; interactive Plasma Wayland confirmation pending |
-| Tray action routes to Settings | QML routing regression coverage | Automated pass; live tray interaction pending |
-| Backend readiness, receiver/discovery lifecycle and sanitized diagnostics | Rust lifecycle and diagnostics implementation/tests; CI passes | Automated pass; radio lifecycle and repeated iPhone discovery pending |
-| Incoming offer handling without automatic acceptance | Controller and notification action-router tests | Automated logic pass; real offer/actions pending |
-| KDE notification event definitions and delivery wiring | Installed event definitions and isolated D-Bus delivery test | Automated transport test pass; live Plasma rendering/actions pending |
-| Outgoing file path safety | Per-transfer private snapshot implementation and Rust regression tests | Automated pass; physical send to iPhone pending |
-| CMake build, QML lint, CTest and package install smoke | GitHub CI run `48117868458` on `19a5f1a` | Pass |
-| Static security analysis | GitHub CodeQL run `48117868383` on `19a5f1a` | Pass |
+| Settings navigation, Escape/back and duplicate-page handling | QML navigation fixes (`SingleColumn`), `qml-navigation-test`, `kdrop_qmllint` | Automated pass |
+| Tray action routes to Settings and retryable radio cleanup | `DesktopIntegration`, `SystemTray`, `notification-delivery-test` | Automated pass |
+| Backend readiness, receiver/discovery lifecycle and diagnostics | Rust unit tests (`cargo test --locked`: 20 unit + 5 archive security) | Automated pass |
+| Incoming offer handling without automatic acceptance | `OwlyController` and `IncomingOfferActionRouter` tests | Automated pass |
+| KDE notification event definitions and delivery wiring | `com.github.EmkaczLabs.KDrop.notifyrc` and isolated D-Bus `notification-delivery-test` | Automated pass |
+| Outgoing file path safety | Per-transfer private snapshot implementation and Rust regression tests | Automated pass |
+| CMake build, QML lint, CTest and package build | 9/9 CTest targets and `makepkg` `check()` pass | Automated pass |
 
-## Current machine snapshot
+## Physical and Plasma Wayland results (2026-12-08)
 
-Read-only inspection on 2026-12-08 found Owly `0.5.0`, `owlyd` active, no running KDrop process, no `awdl0` interface while KDrop was stopped, a Plasma notification service owned by `plasmashell`, and an existing UFW rule allowing TCP 8771 on `awdl0` from IPv6 link-local sources. The installed package is still `kdrop-git 0.1.0.r15.ga751ec7-1`, older than the fixes in this matrix; it does not install a KNotification event file. A fresh package built from `cbe2110` includes `com.github.EmkaczLabs.KDrop.notifyrc`. This version/configuration mismatch means the live notification fix has not yet been exercised in the installed application. The app was not started and no radio was acquired during this inspection. This snapshot does not test whether AWDL appears, functions, or is released correctly during a live session.
+Test environment: CachyOS / Arch Linux, KDE Plasma 6 (Wayland), Intel AX210 (`8086:2725`, `iwlwifi`), Owly `0.5.0`, UFW active with rule `[12] 8771/tcp on awdl0 ALLOW IN fe80::/10`.
 
-## Physical acceptance still required
-
-| Check | Result |
-| --- | --- |
-| Repeated iPhone discovery of KDrop | Pending user test |
-| Three consecutive incoming transfers | Pending user test |
-| Discovery after stopping/restarting the session | Pending user test |
-| Discovery after fully quitting/relaunching KDrop | Pending user test |
-| Incoming rejection and acceptance; never auto-accept | Pending user test |
-| KDE incoming, completion and failure notification display/actions | Pending Plasma desktop test |
-| iPhone discovery from KDrop and a completed outgoing transfer | Pending user test |
-| Settings navigation in Plasma Wayland | Pending interactive desktop test |
-| Dolphin integration | Pending desktop test |
-| Visibility expiry | Controller fake-clock tests pass; live radio expiry pending |
-| Radio lease release and normal Wi-Fi restoration | Pending user-coordinated physical test |
-
-Before a physical run, coordinate with the user and warn if the test can interrupt normal Wi-Fi. Do not stop an unrelated radio session or change firewall rules. The existing UFW rule was observed only; it was not modified. Do not publish a stable release until the hardware acceptance items pass.
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Installed package & notification config | Verified physically | `kdrop-git 0.1.0.r22.g546fff2-1` installed `/usr/bin/kdrop`, `/usr/lib/libexec/kdrop-backend`, `/usr/share/knotifications6/com.github.EmkaczLabs.KDrop.notifyrc`, and `/usr/share/kio/servicemenus/kdrop-send.desktop` |
+| UFW firewall rule | Verified physically | Existing narrow rule `[12] 8771/tcp on awdl0 ALLOW IN fe80::/10` confirmed present; firewall unmodified |
+| Settings navigation (Back, `Esc`, full-width layout, tray Settings) | Verified physically | Fixed `Kirigami.ColumnView.SingleColumn` in `qml/Main.qml`; user confirmed Settings works properly |
+| Close-to-tray & StatusNotifierItem registration | Verified physically | Closing window kept `kdrop` running with `StatusNotifierItem` `Active` on D-Bus (Plasma places new `ApplicationStatus` icons in the `^` overflow drawer by default) |
+| Dolphin `--send` integration | Verified physically | `kdrop --send <file>` exited `0`, forwarded to the running primary instance, and staged the file without acquiring the radio |
+| Radio lease acquisition, cleanup & Wi-Fi restoration | Verified physically | `Start AirDrop` brought `awdl0` up on channel 6; `Stop AirDrop` and `SIGTERM` cleanly released the lease, removed `awdl0`, and restored normal Wi-Fi |
+| Incoming discovery & transfers (iPhone -> KDrop) | Unsupported upstream / Failed | Reproduced in both KDrop and `owly 0.5.0` CLI (`owly receive` + `owly browse`): iPhone did not connect to `8771` |
+| Outgoing discovery & transfers (KDrop -> iPhone) | Unsupported upstream / Failed | Reproduced in `owly 0.5.0` CLI before and after `sudo systemctl restart owlyd`: `owlyd` saw iPhone peer (`rssi=-39` to `-45`) and mDNS (`b09cfcfdb3e4`, `423d21dc2cda`), but `owly browse` failed with `/Discover failed: timed out`, TCP connect to port `8770` timed out, and `ping -6` over `awdl0` had 100% packet loss (0/5, 0/3). Upstream `owly` `hardware/cards.toml` marks `8086:2725` as `Exclusive untested`. |
+| Live Plasma notification popup & Accept/Decline actions | Pending / Blocked | Blocked by inability to establish an incoming AirDrop offer over AWDL; automated isolated D-Bus `notification-delivery-test` passes |
+| Discovery after session/app restart | Pending / Blocked | Blocked by the same upstream AWDL unicast data-plane failure on channel 6 |
 
 ## Reproduction checks
 
 ```sh
 cargo fmt --manifest-path backend/kdrop-backend/Cargo.toml -- --check
 cargo test --locked --manifest-path backend/kdrop-backend/Cargo.toml
-cmake --build /tmp/kdrop-phase3-build -j2
-cmake --build /tmp/kdrop-phase3-build --target kdrop_qmllint -j2
-ctest --test-dir /tmp/kdrop-phase3-build -E rust-backend-test --output-on-failure
+cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_TESTING=ON
+cmake --build build -j4
+cmake --build build --target kdrop_qmllint -j4
+ctest --test-dir build --output-on-failure
 ```
 
-See [`HARDWARE.md`](../HARDWARE.md) for the operator checklist and [`independent-review.md`](independent-review.md) for security review details and remaining limits.
+See [`HARDWARE.md`](../HARDWARE.md) for the operator checklist and [`independent-review.md`](independent-review.md) for security review details.

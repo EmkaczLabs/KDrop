@@ -64,6 +64,12 @@ async fn discover_name(sender: &Sender, addr: SocketAddrV6) -> io::Result<Option
     Ok(peer.map(|peer| peer.computer_name))
 }
 
+async fn discover_mdns_name(sender: &Sender, addr: SocketAddrV6) -> io::Result<Option<String>> {
+    // Let Owly's own CONNECT_TIMEOUT / DISCOVER_TIMEOUT (10 s) apply for
+    // mDNS-advertised endpoints, matching `owly browse` on slow channel-6 links.
+    Ok(sender.discover(addr).await?.map(|peer| peer.computer_name))
+}
+
 async fn confirm_instance<F, Fut>(
     addr: SocketAddrV6,
     permits: Arc<Semaphore>,
@@ -130,7 +136,7 @@ impl Scan {
             Duration::from_millis(500),
             move |addr| {
                 let sender = sender.clone();
-                async move { discover_name(&sender, addr).await }
+                async move { discover_mdns_name(&sender, addr).await }
             },
         )
         .await;
