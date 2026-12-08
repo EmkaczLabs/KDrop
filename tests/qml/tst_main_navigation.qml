@@ -112,4 +112,10 @@ TestCase {
         compare(window.pageStack.currentItem.objectName, "kdrop-session-diagnostics-page")
         compare(window.pageStack.currentItem.diagnosticsDisplayText, "test diagnostics")
     }
+
+    function test_localPathFromUrlDecodesFileUrls() {
+        compare(window.localPathFromUrl("file:///home/emkacz/My%20Photo.png"), "/home/emkacz/My Photo.png")
+        compare(window.localPathFromUrl("file://localhost/tmp/test.txt"), "/tmp/test.txt")
+        compare(window.localPathFromUrl("https://example.com/file.txt"), "")
+    }
 }

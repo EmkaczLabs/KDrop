@@ -1,19 +1,16 @@
 # Phase 3 acceptance matrix
 
 Updated: 2026-12-08  
-Source revision: `main` (Phase 3 continuation after `065e417`).
+Source revision: `main` (Phase 3 continuation & hardware acceptance).
 
 This matrix separates physical hardware and Plasma desktop observations from automated checks. Mock mode and CI do not establish AirDrop interoperability.
-
-## Baseline reported previously
-
-The user previously reported that `owly` CLI transferred two PNG files and an earlier installed KDrop build received multiple photos from an iPhone, alongside inconsistent iPhone discovery, no outgoing discovery, incoming discovery failing after restarting KDrop, broken Settings navigation, and non-working KDE notifications.
 
 ## Automated evidence
 
 | Requirement | Evidence | Status |
 | --- | --- | --- |
 | Settings navigation, Escape/back and duplicate-page handling | QML navigation fixes (`SingleColumn`), `qml-navigation-test`, `kdrop_qmllint` | Automated pass |
+| File dialog URL decoding (`localPathFromUrl`) | `qml-navigation-test` (`test_localPathFromUrlDecodesFileUrls`) | Automated pass |
 | Tray action routes to Settings and retryable radio cleanup | `DesktopIntegration`, `SystemTray`, `notification-delivery-test` | Automated pass |
 | Backend readiness, receiver/discovery lifecycle and diagnostics | Rust unit tests (`cargo test --locked`: 20 unit + 5 archive security) | Automated pass |
 | Incoming offer handling without automatic acceptance | `OwlyController` and `IncomingOfferActionRouter` tests | Automated pass |
@@ -23,20 +20,23 @@ The user previously reported that `owly` CLI transferred two PNG files and an ea
 
 ## Physical and Plasma Wayland results (2026-12-08)
 
-Test environment: CachyOS / Arch Linux, KDE Plasma 6 (Wayland), Intel AX210 (`8086:2725`, `iwlwifi`), Owly `0.5.0`, UFW active with rule `[12] 8771/tcp on awdl0 ALLOW IN fe80::/10`.
+Test environment: CachyOS / Arch Linux, KDE Plasma 6 (Wayland), Intel AX210 (`8086:2725`, `iwlwifi`, exclusive mode channel 6), Owly `0.5.0`, UFW active with rule `[12] 8771/tcp on awdl0 ALLOW IN fe80::/10`.
+
+Note: Prior to rebooting the iPhone, AWDL unicast IPv6/TCP on channel 6 timed out in both KDrop and `owly 0.5.0` CLI (`owly browse` `/Discover failed: timed out`, `ping -6` 100% loss), even after restarting `owlyd`. Rebooting the iPhone restored AWDL unicast connectivity.
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| Installed package & notification config | Verified physically | `kdrop-git 0.1.0.r22.g546fff2-1` installed `/usr/bin/kdrop`, `/usr/lib/libexec/kdrop-backend`, `/usr/share/knotifications6/com.github.EmkaczLabs.KDrop.notifyrc`, and `/usr/share/kio/servicemenus/kdrop-send.desktop` |
+| Installed package & notification config | Verified physically | `kdrop-git 0.1.0.r23.gdbf84b4-1` installed `/usr/bin/kdrop`, `/usr/lib/libexec/kdrop-backend`, `/usr/share/knotifications6/com.github.EmkaczLabs.KDrop.notifyrc`, and `/usr/share/kio/servicemenus/kdrop-send.desktop` |
 | UFW firewall rule | Verified physically | Existing narrow rule `[12] 8771/tcp on awdl0 ALLOW IN fe80::/10` confirmed present; firewall unmodified |
+| Incoming discovery & transfers (iPhone -> KDrop) | Verified physically | After iPhone reboot with Everyone for 10 Minutes active, iPhone discovered KDrop and incoming file receipt succeeded |
+| Native KDE notifications | Verified physically | User confirmed KDE notifications appeared and worked during incoming transfers |
+| Outgoing iPhone discovery & transfer (Dolphin `Send with KDrop`) | Verified physically | KDrop discovered iPhone (`emkacz`), Dolphin `Send with KDrop` staged the file, and outgoing transfer succeeded |
+| Outgoing in-app `Choose files` picker | Fixed; pending physical retest | `fileDialog.onAccepted` in `qml/Main.qml` called non-existent `url.toLocalFile()`; fixed to use `root.localPathFromUrl(url)` and covered by `qml-navigation-test` |
 | Settings navigation (Back, `Esc`, full-width layout, tray Settings) | Verified physically | Fixed `Kirigami.ColumnView.SingleColumn` in `qml/Main.qml`; user confirmed Settings works properly |
 | Close-to-tray & StatusNotifierItem registration | Verified physically | Closing window kept `kdrop` running with `StatusNotifierItem` `Active` on D-Bus (Plasma places new `ApplicationStatus` icons in the `^` overflow drawer by default) |
-| Dolphin `--send` integration | Verified physically | `kdrop --send <file>` exited `0`, forwarded to the running primary instance, and staged the file without acquiring the radio |
 | Radio lease acquisition, cleanup & Wi-Fi restoration | Verified physically | `Start AirDrop` brought `awdl0` up on channel 6; `Stop AirDrop` and `SIGTERM` cleanly released the lease, removed `awdl0`, and restored normal Wi-Fi |
-| Incoming discovery & transfers (iPhone -> KDrop) | Unsupported upstream / Failed | Reproduced in both KDrop and `owly 0.5.0` CLI (`owly receive` + `owly browse`): iPhone did not connect to `8771` |
-| Outgoing discovery & transfers (KDrop -> iPhone) | Unsupported upstream / Failed | Reproduced in `owly 0.5.0` CLI before and after `sudo systemctl restart owlyd`: `owlyd` saw iPhone peer (`rssi=-39` to `-45`) and mDNS (`b09cfcfdb3e4`, `423d21dc2cda`), but `owly browse` failed with `/Discover failed: timed out`, TCP connect to port `8770` timed out, and `ping -6` over `awdl0` had 100% packet loss (0/5, 0/3). Upstream `owly` `hardware/cards.toml` marks `8086:2725` as `Exclusive untested`. |
-| Live Plasma notification popup & Accept/Decline actions | Pending / Blocked | Blocked by inability to establish an incoming AirDrop offer over AWDL; automated isolated D-Bus `notification-delivery-test` passes |
-| Discovery after session/app restart | Pending / Blocked | Blocked by the same upstream AWDL unicast data-plane failure on channel 6 |
+| Behavior after iPhone 10-minute timer expires | Expected upstream limit | When iOS reverts "Everyone for 10 Minutes" to "Contacts Only", iPhone stops responding/discovering (Contacts Only is unsupported by Owly 0.5.0) |
+| Discovery after session/app restart & consecutive multi-file runs | Pending explicit retest | Not separately re-verified after iPhone reboot |
 
 ## Reproduction checks
 

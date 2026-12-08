@@ -1335,7 +1335,13 @@ Kirigami.ApplicationWindow {
         id: fileDialog
         title: qsTr("Choose files to send")
         fileMode: QQD.FileDialog.OpenFiles
-        onAccepted: root.airDrop.sendFiles(root.selectedPeerId, selectedFiles.map(url => url.toLocalFile()))
+        onAccepted: {
+            const paths = selectedFiles
+                .map(url => root.localPathFromUrl(url))
+                .filter(path => path.length > 0)
+            if (paths.length > 0 && root.selectedPeerId.length > 0)
+                root.airDrop.sendFiles(root.selectedPeerId, paths)
+        }
     }
 
     QQD.FolderDialog {
