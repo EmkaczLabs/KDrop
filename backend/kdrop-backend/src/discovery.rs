@@ -2,12 +2,15 @@
 use super::{Event, RadioProxy};
 use owly_airdrop::driver::mdns::Mdns;
 use owly_airdrop::driver::sender::Sender;
-use owly_airdrop::proto::mdns::{BrowseEvent, RECEIVER_FLAGS};
+use owly_airdrop::proto::mdns::BrowseEvent;
 use owly_radio::radio::MacAddr;
 use std::collections::{HashMap, HashSet};
+use std::io;
 use std::net::{Ipv6Addr, SocketAddrV6};
+use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::mpsc::UnboundedSender;
+use tokio::sync::{Semaphore, mpsc};
+use tokio::task::{AbortHandle, JoinSet};
 use tokio::time::timeout;
 
 pub const APPLE_PORT: u16 = 8770;
@@ -40,8 +43,52 @@ pub struct Scan {
     pub index: u32,
     pub local: Ipv6Addr,
     pub generation: u64,
-    pub tx: UnboundedSender<Event>,
-    pub sender: Sender,
+    pub tx: mpsc::UnboundedSender<Event>,
+    pub sender: Arc<Sender>,
+}
+
+// A live DNS-SD instance can announce before its TLS listener is ready.
+const MDNS_ATTEMPTS: u32 = 6;
+const MAX_MDNS_INSTANCES: usize = 128;
+const MAX_CONCURRENT_KNOCKS: usize = 4;
+
+struct Instance {
+    addr: SocketAddrV6,
+    flags: u32,
+    name: Option<String>,
+    task: AbortHandle,
+}
+
+async fn discover_name(sender: &Sender, addr: SocketAddrV6) -> io::Result<Option<String>> {
+    let peer = timeout(ATTEMPT, sender.discover(addr)).await??;
+    Ok(peer.map(|peer| peer.computer_name))
+}
+
+async fn confirm_instance<F, Fut>(
+    addr: SocketAddrV6,
+    permits: Arc<Semaphore>,
+    mut delay: Duration,
+    probe: F,
+) -> Option<String>
+where
+    F: Fn(SocketAddrV6) -> Fut,
+    Fut: Future<Output = io::Result<Option<String>>>,
+{
+    for attempt in 1..=MDNS_ATTEMPTS {
+        let result = {
+            let _permit = permits.acquire().await.ok()?;
+            probe(addr).await
+        };
+        if let Ok(Some(name)) = result {
+            return Some(name);
+        }
+        // Owly also returns None for non-200 or incomplete responses.
+        if attempt < MDNS_ATTEMPTS {
+            tokio::time::sleep(delay).await;
+            delay = (delay * 2).min(Duration::from_secs(4));
+        }
+    }
+    None
 }
 
 impl Scan {
@@ -52,15 +99,21 @@ impl Scan {
         });
     }
 
-    async fn confirm(&self, addr: SocketAddrV6, flags: u32, mdns: bool) -> bool {
-        if let Ok(Ok(Some(peer))) = timeout(ATTEMPT, self.sender.discover(addr)).await {
-            self.emit(Update::Listed(Peer {
-                address: addr,
-                name: peer.computer_name,
-                flags,
-                mdns,
-                awdl: !mdns,
-            }));
+    fn listed(&self, addr: SocketAddrV6, name: String, flags: u32, mdns: bool) {
+        self.emit(Update::Listed(Peer {
+            address: addr,
+            name,
+            flags,
+            mdns,
+            awdl: !mdns,
+        }));
+    }
+
+    async fn confirm_awdl(&self, addr: SocketAddrV6) -> bool {
+        if let Ok(Some(name)) = discover_name(&self.sender, addr).await {
+            // Owly's peer table supplies no TXT flags. Zero selects its sender
+            // default without reporting an advertised DVZip capability.
+            self.listed(addr, name, 0, false);
             return true;
         }
         false
@@ -71,24 +124,108 @@ impl Scan {
             self.emit(Update::MdnsUnavailable);
             return;
         };
-        let mut instances = HashMap::new();
-        while let Some(event) = browse.events.recv().await {
-            match event {
-                BrowseEvent::Found(found) => {
-                    if let Some(addr) = scoped(found.addr, found.port, self.index, self.local)
-                        && self.confirm(addr, found.flags, true).await
-                    {
-                        instances.insert(found.instance, addr);
+        let sender = self.sender.clone();
+        self.mdns_events(
+            &mut browse.events,
+            Duration::from_millis(500),
+            move |addr| {
+                let sender = sender.clone();
+                async move { discover_name(&sender, addr).await }
+            },
+        )
+        .await;
+        self.emit(Update::MdnsUnavailable);
+    }
+
+    fn withdraw(&self, instances: &mut HashMap<String, Instance>, id: &str) {
+        let Some(old) = instances.remove(id) else {
+            return;
+        };
+        old.task.abort();
+        if old.name.is_some() {
+            let alias = instances
+                .values()
+                .filter(|other| other.addr == old.addr)
+                .find_map(|other| Some((other.name.as_ref()?, other.flags)));
+            if let Some((name, flags)) = alias {
+                self.listed(old.addr, name.clone(), flags, true);
+            } else {
+                self.emit(Update::Lost {
+                    addr: old.addr,
+                    mdns: true,
+                });
+            }
+        }
+    }
+
+    async fn mdns_events<F, Fut>(
+        &self,
+        events: &mut mpsc::Receiver<BrowseEvent>,
+        backoff: Duration,
+        probe: F,
+    ) where
+        F: Fn(SocketAddrV6) -> Fut + Clone + Send + 'static,
+        Fut: Future<Output = io::Result<Option<String>>> + Send,
+    {
+        let mut instances = HashMap::<String, Instance>::new();
+        let mut jobs = JoinSet::new();
+        let permits = Arc::new(Semaphore::new(MAX_CONCURRENT_KNOCKS));
+        loop {
+            tokio::select! {
+                event = events.recv() => match event {
+                    None => break,
+                    Some(BrowseEvent::Lost(id)) => self.withdraw(&mut instances, &id),
+                    Some(BrowseEvent::Found(found)) => {
+                        let addr = scoped(found.addr, found.port, self.index, self.local);
+                        if let Some(old) = instances.get_mut(&found.instance)
+                            && Some(old.addr) == addr
+                        {
+                            if old.flags != found.flags {
+                                old.flags = found.flags;
+                                if let Some(name) = &old.name {
+                                    self.listed(old.addr, name.clone(), old.flags, true);
+                                }
+                            }
+                            continue;
+                        }
+                        self.withdraw(&mut instances, &found.instance);
+                        let Some(addr) = addr else { continue };
+                        if instances.len() >= MAX_MDNS_INSTANCES {
+                            continue;
+                        }
+                        let id = found.instance.clone();
+                        let probe = probe.clone();
+                        let permits = permits.clone();
+                        let task = jobs.spawn(async move {
+                            (id, confirm_instance(addr, permits, backoff, probe).await)
+                        });
+                        instances.insert(found.instance, Instance {
+                            addr, flags: found.flags, name: None, task,
+                        });
                     }
-                }
-                BrowseEvent::Lost(id) => {
-                    if let Some(addr) = instances.remove(&id) {
-                        self.emit(Update::Lost { addr, mdns: true });
+                },
+                joined = jobs.join_next_with_id(), if !jobs.is_empty() => {
+                    // A completed job can still be queued after Lost or a
+                    // replacement Found. Only the current instance may publish.
+                    if let Some(Ok((job, (id, Some(name))))) = joined
+                        && let Some(instance) = instances.get_mut(&id)
+                        && instance.task.id() == job
+                    {
+                        instance.name = Some(name.clone());
+                        self.listed(instance.addr, name, instance.flags, true);
                     }
                 }
             }
         }
-        self.emit(Update::MdnsUnavailable);
+        for addr in instances
+            .values()
+            .filter(|i| i.name.is_some())
+            .map(|i| i.addr)
+            .collect::<HashSet<_>>()
+        {
+            self.emit(Update::Lost { addr, mdns: true });
+        }
+        // Dropping jobs also cancels all knocks when the enclosing scan ends.
     }
 
     pub async fn peers(&self, radio: RadioProxy<'static>) {
@@ -117,15 +254,7 @@ impl Scan {
                     }
                     listed.retain(|addr| current.contains(addr));
                     for addr in current {
-                        if !listed.contains(&addr)
-                            && self
-                                // Owly's AWDL peer list exposes the address,
-                                // not the receiver's advertised feature flags.
-                                // Keep this conservative so Sender selects a
-                                // compatible format without claiming DVZip.
-                                .confirm(addr, RECEIVER_FLAGS, false)
-                                .await
-                        {
+                        if !listed.contains(&addr) && self.confirm_awdl(addr).await {
                             listed.insert(addr);
                         }
                     }
@@ -190,11 +319,13 @@ mod tests {
             local: Ipv6Addr::LOCALHOST,
             generation: 1,
             tx,
-            sender: Sender::new(sender::Config::new("Test sender", "0123456789ab")).unwrap(),
+            sender: Sender::new(sender::Config::new("Test sender", "0123456789ab"))
+                .unwrap()
+                .into(),
         };
-        assert!(scan.confirm(addr, RECEIVER_FLAGS, true).await);
+        assert!(scan.confirm_awdl(addr).await);
         assert!(
-            matches!(rx.recv().await, Some(Event::Scan { update: Update::Listed(Peer { name, .. }), .. }) if name == "Known receiver")
+            matches!(rx.recv().await, Some(Event::Scan { update: Update::Listed(Peer { name, flags: 0, mdns: false, awdl: true, .. }), .. }) if name == "Known receiver")
         );
         assert!(
             reconfirm(&scan.sender, addr, "Changed receiver")
@@ -208,8 +339,133 @@ mod tests {
         );
         drop(events);
         serving.await.unwrap();
-        assert!(!scan.confirm(addr, RECEIVER_FLAGS, false).await);
+        assert!(!scan.confirm_awdl(addr).await);
         assert!(rx.try_recv().is_err());
+    }
+
+    fn browse_fixture() -> (Scan, mpsc::UnboundedReceiver<Event>) {
+        use owly_airdrop::proto::sender::Config;
+        #[allow(deprecated)]
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let (tx, rx) = mpsc::unbounded_channel();
+        (
+            Scan {
+                index: 3,
+                local: "fe80::1".parse().unwrap(),
+                generation: 1,
+                tx,
+                sender: Sender::new(Config::new("Test sender", "0123456789ab"))
+                    .unwrap()
+                    .into(),
+            },
+            rx,
+        )
+    }
+
+    fn announce(id: &str, port: u16) -> BrowseEvent {
+        BrowseEvent::Found(owly_airdrop::proto::mdns::Found {
+            instance: id.into(),
+            host: "fixture".into(),
+            port,
+            addr: "fe80::2".parse().unwrap(),
+            flags: 2,
+        })
+    }
+
+    #[tokio::test]
+    async fn mdns_retries_then_withdraws_changed_or_lost_endpoints_during_confirmation() {
+        use tokio::sync::oneshot;
+        let (scan, mut updates) = browse_fixture();
+        let (events, mut rx) = mpsc::channel(8);
+        let (attempts, mut knocks) = mpsc::unbounded_channel();
+        let browser = tokio::spawn(async move {
+            scan.mdns_events(&mut rx, Duration::from_millis(1), move |addr| {
+                let (reply, result) = oneshot::channel();
+                attempts.send((addr.port(), reply)).unwrap();
+                async { result.await.unwrap() }
+            })
+            .await;
+        });
+
+        timeout(Duration::from_secs(3), async {
+            events.send(announce("phone", 8770)).await.unwrap();
+            let (port, first) = knocks.recv().await.unwrap();
+            assert_eq!(port, 8770);
+            first.send(Err(io::ErrorKind::ConnectionRefused.into())).unwrap();
+            let (port, second) = knocks.recv().await.unwrap();
+            assert_eq!(port, 8770);
+            second.send(Ok(None)).unwrap();
+            let (port, third) = knocks.recv().await.unwrap();
+            assert_eq!(port, 8770);
+            third.send(Ok(Some("awake".into()))).unwrap();
+            assert!(matches!(updates.recv().await, Some(Event::Scan { update: Update::Listed(Peer { flags: 2, name, .. }), .. }) if name == "awake"));
+
+            events.send(announce("phone", 8771)).await.unwrap();
+            assert!(matches!(updates.recv().await, Some(Event::Scan { update: Update::Lost { addr, mdns: true }, .. }) if addr.port() == 8770));
+            let (port, mut obsolete) = knocks.recv().await.unwrap();
+            assert_eq!(port, 8771);
+            events.send(announce("phone", 8772)).await.unwrap();
+            obsolete.closed().await;
+            let (port, mut withdrawn) = knocks.recv().await.unwrap();
+            assert_eq!(port, 8772);
+            events.send(BrowseEvent::Lost("phone".into())).await.unwrap();
+            withdrawn.closed().await;
+
+            events.send(announce("phone", 8773)).await.unwrap();
+            let (port, current) = knocks.recv().await.unwrap();
+            assert_eq!(port, 8773);
+            current.send(Ok(Some("awake".into()))).unwrap();
+            assert!(matches!(updates.recv().await, Some(Event::Scan { update: Update::Listed(Peer { address, .. }), .. }) if address.port() == 8773));
+            events.send(BrowseEvent::Lost("phone".into())).await.unwrap();
+            assert!(matches!(updates.recv().await, Some(Event::Scan { update: Update::Lost { addr, mdns: true }, .. }) if addr.port() == 8773));
+            drop(events);
+            browser.await.unwrap();
+            assert!(updates.try_recv().is_err());
+        }).await.expect("mDNS must keep processing changes during confirmation");
+    }
+
+    #[tokio::test]
+    async fn mdns_bounds_attempts_for_unrecognized_and_unreachable_receivers() {
+        let (scan, mut updates) = browse_fixture();
+        let (events, mut rx) = mpsc::channel(8);
+        let (attempts, mut knocks) = mpsc::unbounded_channel();
+        let browser = tokio::spawn(async move {
+            scan.mdns_events(&mut rx, Duration::ZERO, move |addr| {
+                attempts.send(addr.port()).unwrap();
+                async move {
+                    if addr.port() == 8770 {
+                        Ok(None)
+                    } else {
+                        Err(io::ErrorKind::TimedOut.into())
+                    }
+                }
+            })
+            .await;
+        });
+        events.send(announce("unrecognized", 8770)).await.unwrap();
+        events.send(announce("unreachable", 8771)).await.unwrap();
+        let mut observed = Vec::new();
+        timeout(Duration::from_secs(3), async {
+            for _ in 0..(2 * MDNS_ATTEMPTS) {
+                observed.push(knocks.recv().await.unwrap());
+            }
+        })
+        .await
+        .unwrap();
+        for port in [8770, 8771] {
+            assert_eq!(
+                observed.iter().filter(|&&p| p == port).count(),
+                MDNS_ATTEMPTS as usize
+            );
+        }
+        assert!(
+            timeout(Duration::from_millis(30), knocks.recv())
+                .await
+                .is_err()
+        );
+        drop(events);
+        browser.await.unwrap();
+        assert!(updates.try_recv().is_err());
     }
 
     #[test]

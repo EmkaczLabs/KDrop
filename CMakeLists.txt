@@ -142,11 +142,18 @@ if(BUILD_TESTING)
     set(notification_test_data "${CMAKE_CURRENT_BINARY_DIR}/notification-test-data")
     configure_file(data/com.github.EmkaczLabs.KDrop.notifyrc
         "${notification_test_data}/knotifications6/com.github.EmkaczLabs.KDrop.notifyrc" COPYONLY)
+    # Keep the application integration test beside its synthetic helper, away
+    # from the real radio backend in the main build directory.
+    set(desktop_test_bin "${CMAKE_CURRENT_BINARY_DIR}/desktop-test-bin")
+    configure_file(tests/platform/desktop-helper-fixture.sh "${desktop_test_bin}/kdrop-backend" COPYONLY)
     qt_add_executable(notification-delivery-test
         tests/platform/notification_delivery_test.cpp
+        src/backend/owlycontroller.cpp src/backend/owlycontroller.h
         src/platform/notifications.cpp src/platform/notifications.h
+        src/platform/systemtray.cpp src/platform/systemtray.h src/platform/desktopintegration.h
     )
-    target_link_libraries(notification-delivery-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Test KF6::Notifications)
+    set_target_properties(notification-delivery-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${desktop_test_bin}")
+    target_link_libraries(notification-delivery-test PRIVATE Qt6::DBus Qt6::Widgets Qt6::Test KF6::Notifications KF6::StatusNotifierItem)
     add_test(NAME notification-delivery-test
         COMMAND "${KDROP_DBUS_RUN_SESSION_EXECUTABLE}" -- $<TARGET_FILE:notification-delivery-test>)
     set_tests_properties(notification-delivery-test PROPERTIES

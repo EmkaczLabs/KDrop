@@ -37,6 +37,14 @@ const MAX_OUTGOING_TOTAL_BYTES: u64 = 8 << 30;
 const IPC_PROTOCOL_VERSION: u32 = 1;
 const OWLY_API_VERSION: &str = "0.5.0";
 
+fn is_stale_lease_error(error: &zbus::Error) -> bool {
+    is_stale_lease_name(api::api_error(error).map(|(name, _)| name))
+}
+
+fn is_stale_lease_name(name: Option<&str>) -> bool {
+    name == Some("StaleLease")
+}
+
 #[derive(Debug)]
 enum Event {
     Json(Value),
@@ -498,10 +506,15 @@ impl App {
             return Ok(());
         };
         let result = if let Some(radio) = self.radio.as_ref() {
-            radio
-                .release(lease)
-                .await
-                .map_err(|e| format!("failed to release KDrop's Owly lease: {e}"))
+            match radio.release(lease).await {
+                Ok(()) => Ok(()),
+                // Owly's StaleLease response guarantees that this caller no
+                // longer owns the named lease. Forget our obsolete local ID;
+                // a retry can then acquire a fresh lease. Never call Release
+                // for a lease ID obtained from another process.
+                Err(error) if is_stale_lease_error(&error) => Ok(()),
+                Err(error) => Err(format!("failed to release KDrop's Owly lease: {error}")),
+            }
         } else {
             Err("KDrop lost its radio proxy before releasing its lease".to_string())
         };
@@ -536,7 +549,7 @@ impl App {
             local,
             generation,
             tx: tx.clone(),
-            sender,
+            sender: sender.into(),
         };
         let wake = self.wake_guard().await;
         let ble_active = wake.is_some();
@@ -715,6 +728,17 @@ impl App {
                     peer.awdl = false;
                 }
                 if peer.mdns || peer.awdl {
+                    // When the TXT-bearing mDNS route disappears, AWDL's
+                    // address list cannot prove the receiver feature flags.
+                    // Reset the sender hint to Owly's documented unknown (0)
+                    // and refresh the UI capability rather than retaining a
+                    // stale DVZip/gzip decision.
+                    if mdns {
+                        peer.flags = 0;
+                        return Some(json!({"event":"device.found", "peer_id":id,
+                            "name":peer.name,
+                            "capabilities":{"airdrop":true, "supports_dvzip":false}}));
+                    }
                     return None;
                 }
                 let id = id.clone();
@@ -1237,6 +1261,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_owly_stale_lease_means_local_lease_is_already_gone() {
+        assert!(is_stale_lease_name(Some("StaleLease")));
+        assert!(!is_stale_lease_name(Some("Busy")));
+        assert!(!is_stale_lease_name(Some("NotAuthorized")));
+        assert!(!is_stale_lease_name(None));
+    }
+
+    #[test]
     fn confirmed_routes_share_an_opaque_key_and_expire_independently() {
         use discovery::{Peer, Update};
         let (tx, _) = mpsc::unbounded_channel();
@@ -1247,11 +1279,7 @@ mod tests {
             update: Update::Listed(Peer {
                 address: addr,
                 name: "Example".into(),
-                flags: if mdns {
-                    RECEIVER_FLAGS
-                } else {
-                    RECEIVER_FLAGS | SUPPORTS_DVZIP
-                },
+                flags: RECEIVER_FLAGS | SUPPORTS_DVZIP,
                 mdns,
                 awdl: !mdns,
             }),
@@ -1264,11 +1292,19 @@ mod tests {
         let second = app.handle_background_event(found(0, false)).unwrap();
         assert_eq!(first["peer_id"], second["peer_id"]);
         assert!(Uuid::parse_str(first["peer_id"].as_str().unwrap()).is_ok());
-        assert_eq!(second["capabilities"]["supports_dvzip"], false);
+        assert_eq!(first["capabilities"]["supports_dvzip"], true);
+        assert_eq!(second["capabilities"]["supports_dvzip"], true);
         assert!(app.handle_background_event(lost(false)).is_none());
         assert_eq!(app.peers.len(), 1);
+        app.handle_background_event(found(0, false)).unwrap();
         assert_eq!(
-            app.handle_background_event(lost(true)).unwrap()["event"],
+            app.handle_background_event(lost(true)).unwrap()["capabilities"]["supports_dvzip"],
+            false
+        );
+        assert_eq!(app.peers.len(), 1);
+        assert_eq!(app.peers.values().next().unwrap().flags, 0);
+        assert_eq!(
+            app.handle_background_event(lost(false)).unwrap()["event"],
             "device.lost"
         );
         assert!(app.peers.is_empty());

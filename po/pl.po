@@ -129,6 +129,11 @@ msgid ""
 "request."
 msgstr "KDrop jest już uruchomiony, ale lokalny punkt IPC nie przyjął żądania."
 
+#: src/platform/systemtray.cpp
+msgctxt "KDrop::Platform::SystemTray|"
+msgid "Retry radio cleanup"
+msgstr "Ponów próbę zwolnienia radia"
+
 #: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:24
 #: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:26
 #: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:155

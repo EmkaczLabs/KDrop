@@ -116,6 +116,11 @@ msgid ""
 "request."
 msgstr ""
 
+#: src/platform/systemtray.cpp
+msgctxt "KDrop::Platform::SystemTray|"
+msgid "Retry radio cleanup"
+msgstr ""
+
 #: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:24
 #: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:26
 #: ../home/emkacz/Projects/KDrop/src/platform/systemtray.cpp:155

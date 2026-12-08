@@ -1,4 +1,9 @@
-#include "../../src/platform/notifications.h"
+#include "../../src/platform/desktopintegration.h"
+
+#include <KStatusNotifierItem>
+#include <QAction>
+#include <QFileInfo>
+#include <QMenu>
 
 #include <QDBusConnection>
 #include <QGuiApplication>
@@ -133,6 +138,52 @@ private Q_SLOTS:
         QCOMPARE(m_service.popups.size(), 6);
         QCOMPARE(accepted.size(), 1);
         QCOMPARE(declined.size(), 1);
+    }
+
+    void retriesTrayCleanupAndDismissesOffersOnHelperExit()
+    {
+        const QString helper = QCoreApplication::applicationDirPath() + u"/kdrop-backend"_s;
+        QVERIFY(QFileInfo(helper).isExecutable());
+        const qsizetype initialPopups = m_service.popups.size();
+        OwlyController controller;
+        KDrop::Platform::SystemTray tray(nullptr);
+        Notifications notifications;
+        int presentations = 0;
+        DesktopIntegration desktop(controller, tray, notifications, [&] { ++presentations; });
+        QSignalSpy accepted(&notifications, &Notifications::acceptRequested);
+        QSignalSpy declined(&notifications, &Notifications::declineRequested);
+        auto *item = tray.findChild<KStatusNotifierItem *>();
+        QVERIFY(item && item->contextMenu());
+        controller.probe();
+        QTRY_COMPARE(m_service.popups.size(), initialPopups + 2);
+        QVERIFY(!controller.radioActive());
+        QVERIFY(controller.radioLeaseOwned());
+        QCOMPARE(item->status(), KStatusNotifierItem::NeedsAttention);
+
+        QAction *retry = nullptr;
+        for (auto *action : item->contextMenu()->actions()) {
+            if (action->text() == u"Retry radio cleanup"_s)
+                retry = action;
+        }
+        QVERIFY(retry);
+        QVERIFY(retry->isChecked());
+        const auto first = m_service.popups.at(initialPopups);
+        const auto second = m_service.popups.at(initialPopups + 1);
+        // Only a stop command makes the fixture exit. No withdrawal or response
+        // is sent for either offer, just as when the helper loses its connection.
+        retry->trigger();
+        QTRY_VERIFY(!controller.backendReady());
+        QCOMPARE(presentations, 0);
+        QVERIFY(!controller.radioLeaseOwned());
+        QCOMPARE(retry->text(), u"Enable AirDrop"_s);
+        QCOMPARE(item->status(), KStatusNotifierItem::Active);
+        QTRY_VERIFY(m_service.closed.contains(first.id));
+        QTRY_VERIFY(m_service.closed.contains(second.id));
+        Q_EMIT m_service.ActionInvoked(first.id, first.actions.at(0));
+        Q_EMIT m_service.ActionInvoked(second.id, second.actions.at(2));
+        QTest::qWait(50);
+        QCOMPARE(accepted.size(), 0);
+        QCOMPARE(declined.size(), 0);
     }
 
 private:

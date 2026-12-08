@@ -1,6 +1,6 @@
 #include "backend.h"
 #include "backend/owlycontroller.h"
-#include "platform/notifications.h"
+#include "platform/desktopintegration.h"
 #include "platform/autostart.h"
 #include "platform/singleinstance.h"
 #include "platform/systemtray.h"
@@ -16,7 +16,6 @@
 #include <QEvent>
 #include <QApplication>
 #include <QPointer>
-#include <QSet>
 #include <QUrl>
 #include <QVariantList>
 #include <QQmlContext>
@@ -185,7 +184,6 @@ int main(int argc, char *argv[])
     notifications.setEnabled(controller.notificationsEnabled());
     tray.setVisibilityDuration(controller.visibilityDurationSeconds());
     tray.setMockMode(controller.mockMode());
-    tray.setRadioActive(controller.radioActive());
     tray.setStarting(controller.radioStarting());
     tray.setDiscovering(controller.discovering());
     tray.setError(controller.error());
@@ -215,7 +213,6 @@ int main(int argc, char *argv[])
             tray.setError(error);
         }
     }
-    QSet<QString> pendingOfferIds;
     const auto presentWindow = [window] {
         if (window) {
             window->show();
@@ -223,7 +220,7 @@ int main(int argc, char *argv[])
             window->requestActivate();
         }
     };
-    const bool mockMode = parser.isSet(mockOption);
+    DesktopIntegration desktop(controller, tray, notifications, presentWindow);
 
     QObject::connect(&singleInstance, &KDrop::Platform::SingleInstance::openFilesRequested,
                      &app, [publishPendingFiles, window](const QList<QUrl> &urls) {
@@ -251,50 +248,13 @@ int main(int argc, char *argv[])
         }
     });
 
-    QObject::connect(&controller, &OwlyController::incomingOffer, &notifications,
-                     [&notifications, &tray, &pendingOfferIds, mockMode](const QString &id, const QString &sender,
-                                                                const QStringList &names, const QStringList &sizes) {
-        if (id.isEmpty() || (pendingOfferIds.size() >= 128 && !pendingOfferIds.contains(id)))
-            return;
-        KDrop::Platform::IncomingOffer offer;
-        offer.requestId = id;
-        offer.senderName = mockMode ? QObject::tr("Mock device: %1").arg(sender) : sender;
-        offer.fileNames = names;
-        offer.fileSizes = sizes;
-        pendingOfferIds.insert(id);
-        tray.setPendingOffer(true);
-        notifications.showIncomingOffer(offer);
-    });
-    QObject::connect(&notifications, &KDrop::Platform::Notifications::acceptRequested,
-                     &controller, &OwlyController::acceptTransfer);
-    QObject::connect(&notifications, &KDrop::Platform::Notifications::declineRequested,
-                     &controller, &OwlyController::declineTransfer);
-    const auto clearPendingOffer = [&notifications, &tray, &pendingOfferIds](const QString &id) {
-        notifications.dismissIncomingOffer(id);
-        pendingOfferIds.remove(id);
-        tray.setPendingOffer(!pendingOfferIds.isEmpty());
-    };
-    QObject::connect(&controller, &OwlyController::backendEvent, &app,
-                     [&clearPendingOffer](const QVariantMap &event) {
-        const QString name = event.value(QStringLiteral("event")).toString();
-        if (name == QStringLiteral("transfer.withdrawn") || name == QStringLiteral("transfer.response")
-            || name == QStringLiteral("transfer.completed") || name == QStringLiteral("transfer.failed")
-            || name == QStringLiteral("transfer.declined_or_timed_out")
-            || name == QStringLiteral("transfer.cancelled")) {
-            clearPendingOffer(event.value(QStringLiteral("transfer_id")).toString());
-        }
-    });
     QObject::connect(&controller, &OwlyController::transferCompleted, &notifications,
-                     [&notifications, &controller, &clearPendingOffer, &tray](const QString &id,
-                                                                       const QStringList &paths,
-                                                                       const QStringList &urls) {
-        clearPendingOffer(id);
+                     [&notifications, &controller, &tray](const QString &, const QStringList &paths, const QStringList &) {
         tray.setError({});
         QStringList names;
         for (const auto &path : paths)
             names.append(QFileInfo(path).fileName());
         notifications.showTransferComplete(names, paths, controller.destination());
-        Q_UNUSED(urls);
     });
     QObject::connect(&controller, &OwlyController::transferFailed, &notifications,
                      [&notifications](const QString &id, const QString &message) {
@@ -332,8 +292,6 @@ int main(int argc, char *argv[])
         if (!configured.isEmpty() && QFileInfo(configured).isDir())
             QDesktopServices::openUrl(QUrl::fromLocalFile(configured));
     });
-    QObject::connect(&controller, &OwlyController::radioActiveChanged, &tray,
-                     [&controller, &tray] { tray.setReceiving(controller.radioActive()); });
     QObject::connect(&controller, &OwlyController::radioStartingChanged, &tray,
                      [&controller, &tray] { tray.setStarting(controller.radioStarting()); });
     QObject::connect(&controller, &OwlyController::discoveringChanged, &tray,
@@ -356,21 +314,6 @@ int main(int argc, char *argv[])
     });
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &controller, &OwlyController::shutdown);
     QObject::connect(&tray, &KDrop::Platform::SystemTray::openRequested, &app, presentWindow);
-    QObject::connect(&tray, &KDrop::Platform::SystemTray::toggleRadioRequested,
-                     &controller, [&controller, window] {
-        if (controller.radioActive())
-            controller.stopRadio();
-        else {
-            // The UI owns any additional exclusive/unknown-mode consent.
-            // Present it before requesting start; never bypass confirmation.
-            if (window) {
-                window->show();
-                window->raise();
-                window->requestActivate();
-            }
-            controller.startRadio(controller.destination());
-        }
-    });
     QObject::connect(&tray, &KDrop::Platform::SystemTray::visibilityDurationRequested,
                      &controller, &OwlyController::setVisibilityDurationSeconds);
     QObject::connect(&controller, &OwlyController::visibilityDurationSecondsChanged,

@@ -18,7 +18,6 @@ namespace KDrop::Platform {
 SystemTray::SystemTray(QWindow *window, QObject *parent)
     : QObject(parent)
     , m_item(new KStatusNotifierItem(u"com.github.EmkaczLabs.KDrop"_s, this))
-    , m_menu(new QMenu)
 {
     m_item->setCategory(KStatusNotifierItem::ApplicationStatus);
     m_item->setTitle(tr("KDrop"));
@@ -27,12 +26,13 @@ SystemTray::SystemTray(QWindow *window, QObject *parent)
     m_item->setStatus(KStatusNotifierItem::Active);
     m_item->setAssociatedWindow(window);
 
-    auto *open = m_menu->addAction(QIcon::fromTheme(u"document-open"_s), tr("Open KDrop"));
-    m_radioAction = m_menu->addAction(tr("Enable AirDrop"));
+    auto *menu = new QMenu;
+    auto *open = menu->addAction(QIcon::fromTheme(u"document-open"_s), tr("Open KDrop"));
+    m_radioAction = menu->addAction(tr("Enable AirDrop"));
     m_radioAction->setCheckable(true);
     connect(m_radioAction, &QAction::triggered, this, &SystemTray::toggleRadioRequested);
 
-    auto *visibilityMenu = m_menu->addMenu(tr("Visibility duration"));
+    auto *visibilityMenu = menu->addMenu(tr("Visibility duration"));
     auto *visibilityGroup = new QActionGroup(visibilityMenu);
     visibilityGroup->setExclusive(true);
     const QList<QPair<QString, int>> durations = {
@@ -48,13 +48,13 @@ SystemTray::SystemTray(QWindow *window, QObject *parent)
             Q_EMIT visibilityDurationRequested(seconds);
         });
     }
-    m_menu->addSeparator();
-    auto *send = m_menu->addAction(QIcon::fromTheme(u"document-send"_s), tr("Send files…"));
-    auto *folder = m_menu->addAction(QIcon::fromTheme(u"folder-open"_s), tr("Open receive folder"));
-    auto *settings = m_menu->addAction(QIcon::fromTheme(u"configure"_s), tr("Settings"));
-    m_menu->addSeparator();
-    auto *quit = m_menu->addAction(QIcon::fromTheme(u"application-exit"_s), tr("Quit"));
-    m_item->setContextMenu(m_menu);
+    menu->addSeparator();
+    auto *send = menu->addAction(QIcon::fromTheme(u"document-send"_s), tr("Send files…"));
+    auto *folder = menu->addAction(QIcon::fromTheme(u"folder-open"_s), tr("Open receive folder"));
+    auto *settings = menu->addAction(QIcon::fromTheme(u"configure"_s), tr("Settings"));
+    menu->addSeparator();
+    auto *quit = menu->addAction(QIcon::fromTheme(u"application-exit"_s), tr("Quit"));
+    m_item->setContextMenu(menu); // KStatusNotifierItem takes ownership.
 
     connect(open, &QAction::triggered, this, &SystemTray::openRequested);
     connect(send, &QAction::triggered, this, &SystemTray::sendFilesRequested);
@@ -65,18 +65,15 @@ SystemTray::SystemTray(QWindow *window, QObject *parent)
             [this](bool, const QPoint &) { Q_EMIT openRequested(); });
 }
 
-SystemTray::~SystemTray()
-{
-    delete m_menu;
-}
-
-void SystemTray::setReceiving(bool receiving)
+void SystemTray::setRadioState(bool receiving, bool leaseOwned)
 {
     m_receiving = receiving;
+    m_leaseOwned = leaseOwned;
     if (m_radioAction) {
         const QSignalBlocker blocker(m_radioAction);
-        m_radioAction->setChecked(receiving);
+        m_radioAction->setChecked(receiving || leaseOwned);
         m_radioAction->setText(receiving ? (m_mockMode ? tr("Stop mock session") : tr("Disable AirDrop"))
+                                        : leaseOwned ? tr("Retry radio cleanup")
                                         : (m_mockMode ? tr("Start mock session") : tr("Enable AirDrop")));
     }
     refreshStatus();
@@ -88,15 +85,10 @@ void SystemTray::setPendingOffer(bool pending)
     refreshStatus();
 }
 
-void SystemTray::setRadioActive(bool active)
-{
-    setReceiving(active);
-}
-
 void SystemTray::setMockMode(bool mockMode)
 {
     m_mockMode = mockMode;
-    setReceiving(m_receiving);
+    setRadioState(m_receiving, m_leaseOwned);
 }
 
 void SystemTray::setVisibilityDuration(int seconds)

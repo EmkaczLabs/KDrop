@@ -5,7 +5,6 @@
 
 class KStatusNotifierItem;
 class QAction;
-class QMenu;
 class QWindow;
 
 namespace KDrop::Platform {
@@ -18,11 +17,9 @@ class SystemTray final : public QObject
     Q_OBJECT
 public:
     explicit SystemTray(QWindow *window, QObject *parent = nullptr);
-    ~SystemTray() override;
 
-    void setReceiving(bool receiving);
+    void setRadioState(bool receiving, bool leaseOwned);
     void setPendingOffer(bool pending);
-    void setRadioActive(bool active);
     void setMockMode(bool mockMode);
     void setVisibilityDuration(int seconds);
     void setSending(bool sending);
@@ -44,10 +41,10 @@ private:
     void refreshStatus();
 
     KStatusNotifierItem *m_item = nullptr;
-    QMenu *m_menu = nullptr;
     QAction *m_radioAction = nullptr;
     QList<QAction *> m_visibilityActions;
     bool m_receiving = false;
+    bool m_leaseOwned = false;
     bool m_mockMode = false;
     bool m_sending = false;
     bool m_starting = false;
