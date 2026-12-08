@@ -2,8 +2,11 @@ mod discovery;
 mod wake;
 
 use std::collections::{HashMap, HashSet};
+use std::fs::{File, OpenOptions};
+use std::io::{Read, Write};
 use std::net::{Ipv6Addr, SocketAddrV6};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
@@ -29,6 +32,8 @@ const MAX_COMPRESSED_UPLOAD_BYTES: u64 = 8 << 30;
 const MAX_UNCOMPRESSED_UPLOAD_BYTES: u64 = 8 << 30;
 const MAX_ARCHIVE_ENTRIES: u32 = 4096;
 const MAX_RECEIVER_CONNECTIONS: usize = 8;
+const MAX_OUTGOING_FILE_BYTES: u64 = owly_airdrop::proto::archive::cpio::ODC_MAX_SIZE;
+const MAX_OUTGOING_TOTAL_BYTES: u64 = 8 << 30;
 const IPC_PROTOCOL_VERSION: u32 = 1;
 const OWLY_API_VERSION: &str = "0.5.0";
 
@@ -61,6 +66,11 @@ enum Event {
     },
 }
 
+struct OutgoingTask {
+    task: JoinHandle<()>,
+    snapshot_cancelled: Arc<AtomicBool>,
+}
+
 struct App {
     event_tx: mpsc::UnboundedSender<Event>,
     radio: Option<RadioProxy<'static>>,
@@ -83,7 +93,7 @@ struct App {
     monitor_task: Option<JoinHandle<()>>,
     wake: Weak<zbus::Connection>,
     browse_task: Option<JoinHandle<()>>,
-    outgoing: HashMap<String, JoinHandle<()>>,
+    outgoing: HashMap<String, OutgoingTask>,
 }
 
 impl App {
@@ -214,8 +224,9 @@ impl App {
                     return error_response(request_id, "transfer_id must be a string");
                 };
                 match self.outgoing.remove(id) {
-                    Some(task) => {
-                        task.abort();
+                    Some(outgoing) => {
+                        outgoing.snapshot_cancelled.store(true, Ordering::Release);
+                        outgoing.task.abort();
                         Ok(
                             json!({"event": "transfer.cancelled", "transfer_id": id, "phase": "outgoing"}),
                         )
@@ -475,8 +486,9 @@ impl App {
             task.abort();
         }
         self.peers.clear();
-        for (transfer_id, task) in self.outgoing.drain() {
-            task.abort();
+        for (transfer_id, outgoing) in self.outgoing.drain() {
+            outgoing.snapshot_cancelled.store(true, Ordering::Release);
+            outgoing.task.abort();
             let _ = self.event_tx.send(Event::Json(json!({"event": "transfer.cancelled", "transfer_id": transfer_id, "phase": "outgoing"})));
         }
         let Some(lease) = self.lease else {
@@ -568,7 +580,16 @@ impl App {
             .get(peer_id)
             .ok_or("the selected receiver is no longer available")?
             .clone();
-        let paths = selected_files(input.get("files"))?;
+        let file_selection = input
+            .get("files")
+            .cloned()
+            .ok_or("files must be an array of absolute paths")?;
+        if !file_selection
+            .as_array()
+            .is_some_and(|files| !files.is_empty())
+        {
+            return Err("select at least one file".into());
+        }
         let transfer_id = Uuid::new_v4().to_string();
         let receiver_addr = peer.address;
         let wake = self.wake_guard().await;
@@ -577,12 +598,34 @@ impl App {
         let (progress_tx, mut progress_rx) = mpsc::unbounded_channel();
         let event_tx = self.event_tx.clone();
         let transfer_id_for_task = transfer_id.clone();
+        let snapshot_cancelled = Arc::new(AtomicBool::new(false));
+        let cancellation_for_task = Arc::clone(&snapshot_cancelled);
         let task = tokio::spawn(async move {
             let _wake = wake;
+            let selected_files = tokio::task::spawn_blocking(move || {
+                stage_selected_files_with_cancel(Some(&file_selection), &cancellation_for_task)
+            })
+            .await
+            .map_err(|_| "file snapshot worker failed".to_string())
+            .and_then(|result| result);
+            let _selected_files = match selected_files {
+                Ok(selected_files) => selected_files,
+                Err(reason) => {
+                    let _ = event_tx.send(Event::SenderDone {
+                        transfer_id: transfer_id_for_task,
+                        result: Err(reason),
+                    });
+                    return;
+                }
+            };
+            // Owly's public sender API takes paths and opens them later in a
+            // blocking worker. Retain the private snapshot until transfer
+            // completion so later path or source-file changes cannot redirect
+            // the payload.
             let config = owly_airdrop::proto::sender::Config::new(sender_name, sender_id);
             let result = match Sender::new(config) {
                 Ok(sender) => {
-                    let payload = Payload::Files(paths);
+                    let payload = Payload::Files(_selected_files.paths.clone());
                     let send = async {
                         // Discovery results may outlive the browse window. Refresh /Discover
                         // before sending an offer and give the BLE wake time to reach the phone.
@@ -612,7 +655,13 @@ impl App {
                 result,
             });
         });
-        self.outgoing.insert(transfer_id.clone(), task);
+        self.outgoing.insert(
+            transfer_id.clone(),
+            OutgoingTask {
+                task,
+                snapshot_cancelled,
+            },
+        );
         Ok(
             json!({"event": "transfer.started", "transfer_id": transfer_id, "peer_id": peer_id, "progress_unit": "compressed_archive_bytes", "cancellation_supported": true}),
         )
@@ -882,31 +931,159 @@ fn parse_input_line(line: &str) -> Result<Value, &'static str> {
     Ok(value)
 }
 
-fn selected_files(value: Option<&Value>) -> Result<Vec<PathBuf>, String> {
+#[derive(Debug)]
+struct StagedFiles {
+    _directory: tempfile::TempDir,
+    paths: Vec<PathBuf>,
+}
+
+#[cfg(test)]
+fn stage_selected_files(value: Option<&Value>) -> Result<StagedFiles, String> {
+    stage_selected_files_with_cancel(value, &AtomicBool::new(false))
+}
+
+fn stage_selected_files_with_cancel(
+    value: Option<&Value>,
+    cancelled: &AtomicBool,
+) -> Result<StagedFiles, String> {
+    stage_selected_files_with_limits(
+        value,
+        MAX_OUTGOING_FILE_BYTES,
+        MAX_OUTGOING_TOTAL_BYTES,
+        cancelled,
+    )
+}
+
+fn stage_selected_files_with_limits(
+    value: Option<&Value>,
+    max_file_bytes: u64,
+    max_total_bytes: u64,
+    cancelled: &AtomicBool,
+) -> Result<StagedFiles, String> {
     let files = value
         .and_then(Value::as_array)
         .ok_or("files must be an array of absolute paths")?;
     if files.is_empty() {
         return Err("select at least one file".into());
     }
+    let directory = tempfile::Builder::new()
+        .prefix("kdrop-send-")
+        .tempdir()
+        .map_err(|error| format!("cannot create private send staging directory: {error}"))?;
+    ensure_private_directory(directory.path())
+        .map_err(|error| format!("cannot secure private send staging directory: {error}"))?;
     let mut paths = Vec::with_capacity(files.len());
+    let mut names = HashSet::with_capacity(files.len());
+    let mut total_bytes = 0_u64;
     for value in files {
         let raw = value.as_str().ok_or("each file path must be a string")?;
         let path = PathBuf::from(raw);
         if !path.is_absolute() {
             return Err("file paths must be absolute".into());
         }
-        let metadata = std::fs::symlink_metadata(&path)
-            .map_err(|e| format!("cannot read selected path: {e}"))?;
-        if metadata.file_type().is_symlink() || !metadata.is_file() {
+        let name = path
+            .file_name()
+            .and_then(|part| part.to_str())
+            .ok_or("selected file names must be valid Unicode")?;
+        if !names.insert(name.to_string()) {
+            return Err("selected files must have unique file names".into());
+        }
+        #[cfg(unix)]
+        let mut source = {
+            use nix::fcntl::{OFlag, open};
+            use nix::sys::stat::Mode;
+            use std::os::fd::OwnedFd;
+
+            let descriptor: OwnedFd = open(
+                &path,
+                OFlag::O_RDONLY | OFlag::O_CLOEXEC | OFlag::O_NOFOLLOW | OFlag::O_NONBLOCK,
+                Mode::empty(),
+            )
+            .map_err(|error| format!("cannot securely open selected file: {error}"))?;
+            File::from(descriptor)
+        };
+        #[cfg(not(unix))]
+        let mut source =
+            return Err("secure outgoing file snapshots are available on Unix systems".into());
+        let before = source
+            .metadata()
+            .map_err(|error| format!("cannot inspect selected file: {error}"))?;
+        if !before.is_file() {
             return Err(
-                "selected paths must be regular files; directories, symlinks, and special files are not supported"
+                "selected paths must be regular files; directories and special files are not supported"
                     .into(),
             );
         }
-        paths.push(path);
+        let alias = directory.path().join(name);
+        let mut destination_options = OpenOptions::new();
+        destination_options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            destination_options.mode(0o600);
+        }
+        let mut destination = destination_options
+            .open(&alias)
+            .map_err(|error| format!("cannot create private outgoing file snapshot: {error}"))?;
+        if before.len() > max_file_bytes {
+            return Err(format!(
+                "selected file exceeds the {max_file_bytes} byte archive limit"
+            ));
+        }
+        let mut copied = 0_u64;
+        let mut buffer = [0_u8; 64 * 1024];
+        loop {
+            if cancelled.load(Ordering::Acquire) {
+                return Err("outgoing file snapshot was cancelled".into());
+            }
+            let count = source
+                .read(&mut buffer)
+                .map_err(|error| format!("cannot read selected file for snapshot: {error}"))?;
+            if count == 0 {
+                break;
+            }
+            copied = copied
+                .checked_add(count as u64)
+                .ok_or("selected files exceed the outgoing transfer size limit")?;
+            total_bytes = total_bytes
+                .checked_add(count as u64)
+                .ok_or("selected files exceed the outgoing transfer size limit")?;
+            if copied > max_file_bytes || total_bytes > max_total_bytes {
+                return Err(format!(
+                    "selected files exceed the {max_total_bytes} byte outgoing transfer limit"
+                ));
+            }
+            destination
+                .write_all(&buffer[..count])
+                .map_err(|error| format!("cannot write outgoing file snapshot: {error}"))?;
+        }
+        destination
+            .flush()
+            .map_err(|error| format!("cannot finish outgoing file snapshot: {error}"))?;
+        let after = source
+            .metadata()
+            .map_err(|error| format!("cannot recheck selected file: {error}"))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            if before.dev() != after.dev()
+                || before.ino() != after.ino()
+                || before.len() != after.len()
+                || before.mtime() != after.mtime()
+                || before.mtime_nsec() != after.mtime_nsec()
+                || before.ctime() != after.ctime()
+                || before.ctime_nsec() != after.ctime_nsec()
+                || copied != before.len()
+            {
+                return Err("selected file changed while KDrop was preparing its snapshot".into());
+            }
+        }
+        paths.push(alias);
     }
-    Ok(paths)
+    Ok(StagedFiles {
+        _directory: directory,
+        paths,
+    })
 }
 
 async fn write_json_line<W: AsyncWriteExt + Unpin>(
@@ -1171,25 +1348,116 @@ mod tests {
 
     #[test]
     fn rejects_relative_paths_and_special_input_shapes() {
-        assert!(selected_files(Some(&json!(["relative.txt"]))).is_err());
-        assert!(selected_files(Some(&json!([]))).is_err());
-        assert!(selected_files(Some(&json!("/tmp/file"))).is_err());
+        assert!(stage_selected_files(Some(&json!(["relative.txt"]))).is_err());
+        assert!(stage_selected_files(Some(&json!([]))).is_err());
+        assert!(stage_selected_files(Some(&json!("/tmp/file"))).is_err());
     }
 
     #[test]
-    fn accepts_unicode_regular_file_and_rejects_symlink() {
+    fn snapshots_unicode_regular_file_and_rejects_symlink() {
         let directory = tempfile::tempdir().unwrap();
         let file = directory.path().join("фото.jpg");
         std::fs::write(&file, b"image bytes").unwrap();
-        let selected = selected_files(Some(&json!([file.to_string_lossy()]))).unwrap();
-        assert_eq!(selected, vec![file.clone()]);
+        let selected = stage_selected_files(Some(&json!([file.to_string_lossy()]))).unwrap();
+        assert_eq!(selected.paths.len(), 1);
+        assert_eq!(selected.paths[0].file_name().unwrap(), "фото.jpg");
+        assert_eq!(std::fs::read(&selected.paths[0]).unwrap(), b"image bytes");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            assert_eq!(
+                selected._directory.path().metadata().unwrap().mode() & 0o777,
+                0o700
+            );
+            assert_eq!(selected.paths[0].metadata().unwrap().mode() & 0o777, 0o600);
+        }
+        let staged_directory = selected._directory.path().to_path_buf();
+        drop(selected);
+        assert!(!staged_directory.exists());
 
         #[cfg(unix)]
         {
             let link = directory.path().join("alias.jpg");
             std::os::unix::fs::symlink(&file, &link).unwrap();
-            assert!(selected_files(Some(&json!([link.to_string_lossy()]))).is_err());
+            assert!(stage_selected_files(Some(&json!([link.to_string_lossy()]))).is_err());
         }
+    }
+
+    #[test]
+    fn snapshot_is_unchanged_when_selected_path_is_replaced_afterward() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("photo.jpg");
+        std::fs::write(&file, b"selected bytes").unwrap();
+        let selected = stage_selected_files(Some(&json!([file.to_string_lossy()]))).unwrap();
+
+        std::fs::remove_file(&file).unwrap();
+        std::fs::write(&file, b"replacement bytes").unwrap();
+
+        assert_eq!(
+            std::fs::read(&selected.paths[0]).unwrap(),
+            b"selected bytes"
+        );
+    }
+
+    #[test]
+    fn hardlink_inputs_become_independent_private_snapshots() {
+        let directory = tempfile::tempdir().unwrap();
+        let original = directory.path().join("original.bin");
+        let link = directory.path().join("linked.bin");
+        std::fs::write(&original, b"hardlinked input").unwrap();
+        std::fs::hard_link(&original, &link).unwrap();
+        let selected = stage_selected_files(Some(&json!([link.to_string_lossy()]))).unwrap();
+
+        std::fs::write(&original, b"changed input").unwrap();
+        assert_eq!(
+            std::fs::read(&selected.paths[0]).unwrap(),
+            b"hardlinked input"
+        );
+    }
+
+    #[test]
+    fn cancelled_snapshot_stops_before_reading_file_contents() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("large.bin");
+        std::fs::write(&file, vec![0_u8; 128 * 1024]).unwrap();
+        let cancelled = AtomicBool::new(true);
+        let error =
+            stage_selected_files_with_cancel(Some(&json!([file.to_string_lossy()])), &cancelled)
+                .unwrap_err();
+        assert!(error.contains("cancelled"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_fifo_and_outgoing_size_limits() {
+        use nix::sys::stat::Mode;
+        use nix::unistd::mkfifo;
+
+        let directory = tempfile::tempdir().unwrap();
+        let fifo = directory.path().join("pipe");
+        mkfifo(&fifo, Mode::S_IRUSR | Mode::S_IWUSR).unwrap();
+        assert!(stage_selected_files(Some(&json!([fifo.to_string_lossy()]))).is_err());
+
+        let first = directory.path().join("first.bin");
+        let second = directory.path().join("second.bin");
+        std::fs::write(&first, b"12345").unwrap();
+        std::fs::write(&second, b"67890").unwrap();
+        let error = stage_selected_files_with_limits(
+            Some(&json!([first.to_string_lossy(), second.to_string_lossy()])),
+            8,
+            8,
+            &AtomicBool::new(false),
+        )
+        .unwrap_err();
+        assert!(error.contains("outgoing transfer limit"));
+
+        let oversized = directory.path().join("oversized.bin");
+        File::create(&oversized)
+            .unwrap()
+            .set_len(MAX_OUTGOING_FILE_BYTES + 1)
+            .unwrap();
+        let error = stage_selected_files(Some(&json!([oversized.to_string_lossy()]))).unwrap_err();
+        assert!(error.contains("archive limit"));
     }
 
     #[test]
@@ -1198,7 +1466,7 @@ mod tests {
         let folder = directory.path().join("Folder");
         std::fs::create_dir(&folder).unwrap();
 
-        let error = selected_files(Some(&json!([folder.to_string_lossy()]))).unwrap_err();
+        let error = stage_selected_files(Some(&json!([folder.to_string_lossy()]))).unwrap_err();
         assert!(error.contains("directories"));
     }
 

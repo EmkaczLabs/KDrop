@@ -19,12 +19,21 @@ connections, and committed without overwriting existing names on Linux.
 Incoming file requests require a user accept action and expire after Owly's
 15-second request timeout. URLs are never opened automatically.
 
-The helper also requires selected outgoing paths to be absolute regular files
-and rejects symlinks, directories and special files. Owly's sender API accepts
-paths rather than open file handles, so the file may change between KDrop's
-check and Owly's later open. The upstream API does not provide a descriptor-
-based send interface; this path replacement race cannot be closed at the
-current KDrop boundary.
+The helper opens each selected outgoing path with `O_NOFOLLOW` and
+`O_NONBLOCK`, then verifies the opened descriptor is a regular file. It copies
+the descriptor's bytes to a per-transfer temporary directory with `0700`
+permissions and `0600` files, preserving the original UTF-8 basename. This
+pins the source object against a later rename or symlink replacement before
+Owly's path-based sender opens the snapshot. KDrop aborts when size, inode, or
+modification/change timestamps differ across the snapshot, and enforces the
+upstream per-file archive limit plus an 8 GiB total limit. The snapshot is
+removed when the transfer ends or is cancelled. The file picker supplies paths
+rather than descriptors, so a path can already refer to a replacement by the
+time the helper's snapshot worker opens it. Cancellation is checked between
+64 KiB reads and removes any partial snapshot. Also, no filesystem snapshot mechanism can
+make a concurrently written file byte-atomic; metadata checks detect ordinary
+changes during copying but cannot guarantee consistency against every
+same-user writer.
 
 ## Settings and metadata
 
