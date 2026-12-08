@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
+      - name: Install Git for source checkout
+        run: pacman -Syu --noconfirm --needed archlinux-keyring git
       - uses: actions/checkout@v4
       - name: Install build dependencies
         run: pacman -Syu --noconfirm --needed archlinux-keyring base-devel cmake extra-cmake-modules git rust qt6-base qt6-declarative kirigami kstatusnotifieritem knotifications
