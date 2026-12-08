@@ -304,6 +304,9 @@ OwlyController::OwlyController(bool mockMode, QObject *parent)
     : QObject(parent)
     , m_mockMode(mockMode)
 {
+    connect(this, &OwlyController::backendReadyChanged, this, &OwlyController::sessionDiagnosticsChanged);
+    connect(this, &OwlyController::radioActiveChanged, this, &OwlyController::sessionDiagnosticsChanged);
+    connect(this, &OwlyController::discoveringChanged, this, &OwlyController::sessionDiagnosticsChanged);
     m_fallbackClock.start();
     m_visibilityTimer.setInterval(250);
     connect(&m_visibilityTimer, &QTimer::timeout, this, &OwlyController::updateVisibilityCountdown);
@@ -318,6 +321,7 @@ OwlyController::OwlyController(bool mockMode, QObject *parent)
     connect(&m_startupTimer, &QTimer::timeout, this, [this] {
         m_pendingStartRequestId.clear();
         setRadioStarting(false);
+        recordSessionEvent(tr("Backend error: startup handshake timed out."));
         setError(tr("The Owly backend did not complete its startup handshake."));
         if (m_process.state() != QProcess::NotRunning)
             m_process.kill();
@@ -334,12 +338,15 @@ OwlyController::OwlyController(bool mockMode, QObject *parent)
             m_startupTimer.stop();
             m_pendingStartRequestId.clear();
             setRadioStarting(false);
+            recordSessionEvent(tr("Backend error: helper could not start."));
             setError(tr("Could not start the Owly backend helper. Rebuild or reinstall KDrop."));
             setBackendReady(false);
         }
     });
     connect(&m_process, &QProcess::finished, this, [this](int exitCode, QProcess::ExitStatus status) {
         m_startupTimer.stop();
+        m_leaseOwned = m_receiverActive = m_mdnsRegistered = false;
+        recordSessionEvent(tr("Backend helper exited."));
         markActiveTransfersInterrupted();
         setBackendReady(false);
         setRadioActive(false);
@@ -359,8 +366,10 @@ OwlyController::OwlyController(bool mockMode, QObject *parent)
             m_transfers.clear();
             Q_EMIT transfersChanged();
         }
-        if (!m_shutdownRequested && m_error.isEmpty())
+        if (!m_shutdownRequested && m_error.isEmpty()) {
+            recordSessionEvent(tr("Backend error: helper stopped unexpectedly."));
             setError(tr("The Owly backend stopped unexpectedly."));
+        }
         m_stdoutBuffer.clear();
         m_pendingCommandBytes.clear();
         m_commands.clear();
@@ -960,6 +969,19 @@ void OwlyController::handleMessage(const QJsonObject &message)
             return;
         }
         m_startupTimer.stop();
+        // Keep only numeric semantic-version characters in the shareable report.
+        const auto version = [](const QJsonValue &value) {
+            const QString text = value.toString();
+            if (text.isEmpty() || text.size() > 24)
+                return QString{};
+            for (const QChar ch : text)
+                if ((ch < QLatin1Char('0') || ch > QLatin1Char('9')) && ch != QLatin1Char('.'))
+                    return QString{};
+            return text;
+        };
+        m_backendVersion = version(message.value(QStringLiteral("backend_version")));
+        m_owlyVersion = version(message.value(QStringLiteral("owly_version")));
+        recordSessionEvent(tr("Backend handshake completed."));
         setBackendReady(true);
         setError({});
         flushCommands();
@@ -990,13 +1012,44 @@ void OwlyController::handleMessage(const QJsonObject &message)
             m_radioMode = mode;
             Q_EMIT radioModeChanged();
         }
-        setRadioActive(true);
-        resetVisibilityDeadline();
+        m_leaseOwned = message.value(QStringLiteral("radio_owned")).toBool();
+        m_receiverActive = message.value(QStringLiteral("receiver_active")).toBool();
+        m_mdnsRegistered = message.value(QStringLiteral("mdns_registered")).toBool();
+        const bool ready = m_leaseOwned && m_receiverActive && m_mdnsRegistered;
+        setRadioActive(ready);
+        if (ready) {
+            resetVisibilityDeadline();
+            recordSessionEvent(tr("Receiver listening and mDNS registered."));
+        } else {
+            setError(tr("Receiver startup did not confirm both the listener and mDNS registration."));
+            recordSessionEvent(tr("Receiver readiness check failed."));
+            if (m_leaseOwned)
+                stopRadio();
+        }
         setConfirmationRequired(false);
         if (message.contains(QStringLiteral("destination"))) {
             setDestination(message.value(QStringLiteral("destination")).toString());
         }
-    } else if (event == QStringLiteral("stopped")) {
+    } else if (event == QStringLiteral("stopped") || event == QStringLiteral("session.ended")) {
+        m_leaseOwned = message.value(QStringLiteral("radio_owned")).toBool();
+        m_receiverActive = m_mdnsRegistered = false;
+        if (event == QStringLiteral("session.ended")) {
+            markActiveTransfersInterrupted();
+            const QString code = message.value(QStringLiteral("code")).toString();
+            QString reason;
+            if (code == QStringLiteral("lease_ended"))
+                reason = tr("Owly ended the radio lease.");
+            else if (code == QStringLiteral("daemon_unreachable"))
+                reason = tr("Lost contact with the Owly radio service.");
+            else if (code == QStringLiteral("release_unconfirmed"))
+                reason = tr("Receiver stopped. Owly did not confirm radio release; retry cleanup.");
+            else
+                reason = tr("The AirDrop receiver stopped unexpectedly.");
+            recordSessionEvent(reason);
+            setError(reason);
+        } else {
+            recordSessionEvent(tr("AirDrop session stopped."));
+        }
         m_pendingStartRequestId.clear();
         setRadioStarting(false);
         setRadioActive(false);
@@ -1007,8 +1060,21 @@ void OwlyController::handleMessage(const QJsonObject &message)
             Q_EMIT devicesChanged();
         }
     } else if (event == QStringLiteral("discovery.started")) {
+        if (!m_devices.isEmpty()) {
+            m_devices.clear();
+            Q_EMIT devicesChanged();
+        }
         setDiscovering(true);
+        if (!m_mockMode) {
+            recordSessionEvent(message.value(QStringLiteral("ble_active")).toBool()
+                ? tr("Discovery started with Bluetooth wake.")
+                : tr("Discovery started without Bluetooth wake. Check that Bluetooth is on."));
+        }
+    } else if (event == QStringLiteral("discovery.warning")) {
+        recordSessionEvent(message.value(QStringLiteral("code")).toString() == QStringLiteral("mdns_unavailable")
+            ? tr("mDNS browsing is unavailable.") : tr("Owly’s list of AWDL peers is unavailable."));
     } else if (event == QStringLiteral("discovery.finished")) {
+        recordSessionEvent(tr("Search ended with %1 confirmed receivers.").arg(m_devices.size()));
         setDiscovering(false);
     } else if (event == QStringLiteral("device.found")) {
         const QString peerId = message.value(QStringLiteral("peer_id")).toString();
@@ -1144,6 +1210,10 @@ void OwlyController::handleMessage(const QJsonObject &message)
         updateTransfer(id, {{QStringLiteral("state"), QStringLiteral("cancelled")} });
         updateHistoryForTransfer(id, {{QStringLiteral("status"), QStringLiteral("cancelled")} });
     } else if (event == QStringLiteral("transfer.failed") || event == QStringLiteral("error")) {
+        if (message.contains(QStringLiteral("radio_owned"))) {
+            m_leaseOwned = message.value(QStringLiteral("radio_owned")).toBool();
+            Q_EMIT sessionDiagnosticsChanged();
+        }
         if (event == QStringLiteral("error") && !m_pendingStartRequestId.isEmpty()
             && message.value(QStringLiteral("request_id")).toString() == m_pendingStartRequestId) {
             m_pendingStartRequestId.clear();
@@ -1168,6 +1238,8 @@ void OwlyController::handleMessage(const QJsonObject &message)
                             {QStringLiteral("error"), details}});
         updateHistoryForTransfer(id, {{QStringLiteral("status"), QStringLiteral("failed")},
                                       {QStringLiteral("error"), details}});
+        recordSessionEvent(event == QStringLiteral("error")
+            ? tr("Backend error: command failed.") : tr("Transfer failed."));
         setError(details);
         Q_EMIT transferFailed(id, details);
     }
@@ -1227,6 +1299,9 @@ void OwlyController::confirmRadioStart()
             handleMessage({{QStringLiteral("event"), QStringLiteral("radio.started")},
                            {QStringLiteral("request_id"), requestId},
                            {QStringLiteral("mode"), QStringLiteral("mock")},
+                           {QStringLiteral("radio_owned"), true},
+                           {QStringLiteral("receiver_active"), true},
+                           {QStringLiteral("mdns_registered"), true},
                            {QStringLiteral("destination"), m_destination},
                            {QStringLiteral("display_name"), m_displayName},
                            {QStringLiteral("simulated"), true}});
@@ -1508,6 +1583,34 @@ void OwlyController::shutdown()
         m_pendingCommandBytes.clear();
         m_process.closeWriteChannel();
     }
+}
+
+QString OwlyController::sessionDiagnostics() const
+{
+    const auto flag = [this](bool value) { return value ? tr("yes") : tr("no"); };
+    QStringList lines;
+    if (m_mockMode)
+        lines << tr("Simulated session");
+    lines << tr("Backend version: %1").arg(m_backendVersion.isEmpty() ? tr("unknown") : m_backendVersion)
+          << tr("Owly library version: %1").arg(m_owlyVersion.isEmpty() ? tr("unknown") : m_owlyVersion)
+          << tr("Backend connected: %1").arg(flag(m_backendReady))
+          << tr("Radio lease held: %1").arg(flag(m_leaseOwned))
+          << tr("Receiver listening: %1").arg(flag(m_receiverActive))
+          << tr("mDNS registered: %1").arg(flag(m_mdnsRegistered))
+          << tr("Discovery running: %1").arg(flag(m_discovering));
+    lines.append(m_sessionEvents);
+    return lines.join(QLatin1Char('\n'));
+}
+
+void OwlyController::recordSessionEvent(const QString &description)
+{
+    // Only caller-supplied, fixed descriptions enter this shareable report.
+    // Raw helper errors can contain private paths, addresses or device names.
+    const QString time = QDateTime::currentDateTimeUtc().toString(QStringLiteral("HH:mm:ss 'UTC'"));
+    m_sessionEvents.append(time + QLatin1Char(' ') + description);
+    if (m_sessionEvents.size() > 24)
+        m_sessionEvents.removeFirst();
+    Q_EMIT sessionDiagnosticsChanged();
 }
 
 void OwlyController::setError(const QString &message)

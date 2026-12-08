@@ -108,13 +108,14 @@ target_compile_definitions(kdrop PRIVATE
 install(TARGETS kdrop ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 install(PROGRAMS "${KDROP_HELPER_OUTPUT}" DESTINATION "${KDE_INSTALL_LIBEXECDIR}")
 install(FILES data/com.github.EmkaczLabs.KDrop.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+install(FILES data/com.github.EmkaczLabs.KDrop.notifyrc DESTINATION "${KDE_INSTALL_DATADIR}/knotifications6")
 install(FILES data/kdrop.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)
 install(FILES data/desktop/kdrop-send.desktop
     DESTINATION "${KDE_INSTALL_DATADIR}/kio/servicemenus")
 
 include(CTest)
 if(BUILD_TESTING)
-    find_package(Qt6 6.6 REQUIRED COMPONENTS Test)
+    find_package(Qt6 6.6 REQUIRED COMPONENTS DBus Test)
     qt_add_executable(backend-test tests/backend_test.cpp src/backend.cpp src/backend.h)
     target_link_libraries(backend-test PRIVATE Qt6::Core Qt6::Test)
     target_compile_definitions(backend-test PRIVATE
@@ -136,6 +137,26 @@ if(BUILD_TESTING)
     )
     target_link_libraries(notification-sanitizer-test PRIVATE Qt6::Core Qt6::Test KF6::Notifications)
     add_test(NAME notification-sanitizer-test COMMAND notification-sanitizer-test)
+
+    find_program(KDROP_DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
+    set(notification_test_data "${CMAKE_CURRENT_BINARY_DIR}/notification-test-data")
+    configure_file(data/com.github.EmkaczLabs.KDrop.notifyrc
+        "${notification_test_data}/knotifications6/com.github.EmkaczLabs.KDrop.notifyrc" COPYONLY)
+    qt_add_executable(notification-delivery-test
+        tests/platform/notification_delivery_test.cpp
+        src/platform/notifications.cpp src/platform/notifications.h
+    )
+    target_link_libraries(notification-delivery-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Test KF6::Notifications)
+    add_test(NAME notification-delivery-test
+        COMMAND "${KDROP_DBUS_RUN_SESSION_EXECUTABLE}" -- $<TARGET_FILE:notification-delivery-test>)
+    set_tests_properties(notification-delivery-test PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;XDG_DATA_HOME=${notification_test_data};XDG_CONFIG_HOME=${notification_test_data}/config")
+
+    find_program(KDROP_QMLTEST_RUNNER qmltestrunner HINTS /usr/lib/qt6/bin REQUIRED)
+    add_test(NAME qml-navigation-test
+        COMMAND "${KDROP_QMLTEST_RUNNER}" -input "${CMAKE_CURRENT_SOURCE_DIR}/tests/qml")
+    set_tests_properties(qml-navigation-test PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     qt_add_executable(autostart-test
         tests/platform/autostart_test.cpp

@@ -123,6 +123,39 @@ Kirigami.ApplicationWindow {
         return qsTr("10 minutes")
     }
 
+    function openUniquePage(pageObjectName, pageComponent) {
+        for (let index = 0; index < root.pageStack.depth; ++index) {
+            const existingPage = root.pageStack.get(index)
+            if (existingPage && existingPage.objectName === pageObjectName) {
+                root.pageStack.currentIndex = index
+                return existingPage
+            }
+        }
+        return root.pageStack.push(pageComponent)
+    }
+
+    // Invoked by the system tray's Settings action through the QML root object.
+    function openSettings() {
+        return root.openUniquePage("kdrop-settings-page", settingsPageComponent)
+    }
+
+    function openHistory() {
+        return root.openUniquePage("kdrop-history-page", historyPageComponent)
+    }
+
+    function openSessionDiagnostics() {
+        return root.openUniquePage("kdrop-session-diagnostics-page", sessionDiagnosticsPageComponent)
+    }
+
+    function handleEscapeNavigation() {
+        if (root.pageStack.depth <= 1 || root.pageStack.layers.depth > 1
+                || clearHistoryDialog.visible || resetSettingsDialog.visible
+                || fileDialog.visible || destinationDialog.visible)
+            return false
+        root.pageStack.goBack()
+        return true
+    }
+
     readonly property var activeTransferStates: ["waiting", "accepted", "sending", "transferring"]
     readonly property var activeTransfers: airDrop.transfers.filter(item => activeTransferStates.includes(item.state))
 
@@ -192,7 +225,7 @@ Kirigami.ApplicationWindow {
                     QQC2.Button {
                         text: qsTr("Settings")
                         icon.name: "settings-configure"
-                        onClicked: root.pageStack.push(settingsPageComponent)
+                        onClicked: root.openSettings()
                     }
                 }
             }
@@ -248,6 +281,11 @@ Kirigami.ApplicationWindow {
                             icon.name: "view-refresh"
                             enabled: !root.service.busy
                             onClicked: root.service.requestDiagnostics()
+                        }
+                        QQC2.Button {
+                            text: qsTr("Session diagnostics")
+                            icon.name: "documentinfo"
+                            onClicked: root.openSessionDiagnostics()
                         }
                     }
 
@@ -368,21 +406,23 @@ Kirigami.ApplicationWindow {
                         Kirigami.Heading { Layout.fillWidth: true; level: 2; text: qsTr("AirDrop session") }
                         QQC2.Button {
                             text: root.airDrop.radioActive ? qsTr("Stop AirDrop")
+                                  : root.airDrop.radioLeaseOwned ? qsTr("Retry radio cleanup")
                                   : root.airDrop.radioStarting ? qsTr("Starting…")
                                   : root.airDrop.backendReady ? qsTr("Start AirDrop")
                                   : qsTr("Connecting…")
-                            icon.name: root.airDrop.radioActive ? "media-playback-stop"
+                            icon.name: (root.airDrop.radioActive || root.airDrop.radioLeaseOwned) ? "media-playback-stop"
                                         : root.airDrop.radioStarting ? "view-refresh"
                                         : "media-playback-start"
-                            enabled: root.airDrop.radioActive || (root.airDrop.backendReady
+                            enabled: root.airDrop.radioActive || root.airDrop.radioLeaseOwned || (root.airDrop.backendReady
                                       && !root.airDrop.radioStarting
                                       && !root.airDrop.confirmationRequired)
                             Accessible.name: root.airDrop.radioActive ? qsTr("Stop the AirDrop session")
+                                               : root.airDrop.radioLeaseOwned ? qsTr("Retry radio lease cleanup")
                                                : root.airDrop.radioStarting ? qsTr("Starting the AirDrop radio")
                                                : !root.airDrop.backendReady ? qsTr("Connecting to the Owly backend")
                                                : qsTr("Start an AirDrop session")
                             onClicked: {
-                                if (root.airDrop.radioActive)
+                                if (root.airDrop.radioActive || root.airDrop.radioLeaseOwned)
                                     root.airDrop.stopRadio()
                                 else
                                     root.airDrop.startRadio(root.selectedDestination)
@@ -468,7 +508,7 @@ Kirigami.ApplicationWindow {
                                 QQC2.Button {
                                     text: qsTr("Configure")
                                     icon.name: "settings-configure"
-                                    onClicked: root.pageStack.push(settingsPageComponent)
+                                    onClicked: root.openSettings()
                                 }
                             }
                             QQC2.Label {
@@ -784,7 +824,7 @@ Kirigami.ApplicationWindow {
                     QQC2.Button {
                         text: qsTr("View history")
                         icon.name: "view-history"
-                        onClicked: root.pageStack.push(historyPageComponent)
+                        onClicked: root.openHistory()
                     }
                 }
             }
@@ -844,6 +884,7 @@ Kirigami.ApplicationWindow {
 
         Kirigami.ScrollablePage {
             id: historyPage
+            objectName: "kdrop-history-page"
             title: qsTr("Transfer history")
             padding: Kirigami.Units.largeSpacing
 
@@ -1003,6 +1044,7 @@ Kirigami.ApplicationWindow {
 
         Kirigami.ScrollablePage {
             id: settingsPage
+            objectName: "kdrop-settings-page"
             title: qsTr("Settings")
             padding: Kirigami.Units.largeSpacing
 
@@ -1207,6 +1249,57 @@ Kirigami.ApplicationWindow {
                 }
             }
         }
+    }
+
+    Component {
+        id: sessionDiagnosticsPageComponent
+
+        Kirigami.ScrollablePage {
+            id: sessionDiagnosticsPage
+            objectName: "kdrop-session-diagnostics-page"
+            readonly property alias diagnosticsDisplayText: diagnosticsOutput.text
+            title: qsTr("Session diagnostics")
+            padding: Kirigami.Units.largeSpacing
+
+            ColumnLayout {
+                width: sessionDiagnosticsPage.availableWidth
+                spacing: Kirigami.Units.largeSpacing
+
+                Kirigami.Heading {
+                    Layout.fillWidth: true
+                    level: 1
+                    text: qsTr("Session diagnostics")
+                }
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    color: Kirigami.Theme.disabledTextColor
+                    text: qsTr("This is a read-only display of backend lifecycle diagnostics.")
+                }
+
+                QQC2.Label {
+                    id: diagnosticsOutput
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.family: "monospace"
+                    text: String(root.controllerValue("sessionDiagnostics", ""))
+                         || qsTr("No session diagnostics yet.")
+                    Accessible.name: qsTr("Session diagnostics output")
+                }
+            }
+        }
+    }
+
+    Shortcut {
+        objectName: "kdrop-back-shortcut"
+        sequence: "Escape"
+        context: Qt.WindowShortcut
+        enabled: root.pageStack.depth > 1 && root.pageStack.layers.depth === 1
+                 && !clearHistoryDialog.visible && !resetSettingsDialog.visible
+                 && !fileDialog.visible && !destinationDialog.visible
+        onActivated: root.handleEscapeNavigation()
     }
 
     QQC2.Dialog {

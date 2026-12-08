@@ -1,0 +1,25 @@
+[Global]
+Name=KDrop
+IconName=kdrop
+DesktopEntry=com.github.EmkaczLabs.KDrop
+
+[Event/incomingTransfer]
+Name=Incoming AirDrop offer
+Name[pl]=Przychodząca oferta AirDrop
+Comment=An Apple device is offering files or a link
+Comment[pl]=Urządzenie Apple oferuje pliki lub odnośnik
+Action=Popup
+
+[Event/transferComplete]
+Name=AirDrop transfer complete
+Name[pl]=Ukończono przesyłanie przez AirDrop
+Comment=An AirDrop transfer is complete
+Comment[pl]=Zakończono przesyłanie przez AirDrop
+Action=Popup
+
+[Event/transferFailed]
+Name=AirDrop transfer failed
+Name[pl]=Przesyłanie przez AirDrop nie powiodło się
+Comment=An AirDrop transfer failed
+Comment[pl]=Nie udało się przesłać danych przez AirDrop
+Action=Popup

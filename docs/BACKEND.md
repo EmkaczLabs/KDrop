@@ -31,10 +31,50 @@ active KDrop lease. Visibility duration is an application setting (600, 1800,
 or 0 seconds); the C++ controller measures it with Linux `CLOCK_BOOTTIME` and
 stops only its own active lease at expiry. `0` means no automatic expiry.
 
-The selected APIs advertise and browse AirDrop services over mDNS. They do not
-provide Contacts Only authorization, a BLE wake API, or receiver progress.
-KDrop reports these limitations and does not claim that proximity wake or
-Contacts Only has been verified.
+## Owly CLI comparison and session diagnostics
+
+Owly 0.5.0's [native client](https://github.com/t4t5/owly/blob/9d4b0fe23ba0625922eb500115093a0d738da749/crates/owly-cli/src/airdrop.rs)
+uses two discovery paths at the same time. It browses mDNS on the leased
+interface, and reads the daemon’s current AWDL peers, trying port 8770 on
+the link-local address derived from each peer. It calls `Sender::discover`
+on candidate endpoints and lists the receiver name from the response.
+The previous KDrop build only listened for mDNS and used the instance
+label as the device name. Owly records that iPhone mDNS replies may never
+reach the AWDL interface.
+
+KDrop now uses both discovery paths. It passes the lease's interface index
+as the IPv6 scope and tries only link-local receivers. It issues the pinned
+Owly anonymous Everyone-mode Bluetooth wake advert through BlueZ for a
+search or send. It requires a powered adapter with LE advertising support.
+If wake registration fails, the search continues and reports the limitation.
+Each search clears earlier results, merges matching addresses, and gives
+confirmed receivers opaque identifiers. Sending confirms the receiver again
+before submitting the offer. Remote acceptance is still required. Contacts
+Only authorization and receive progress are unavailable.
+
+KDrop binds the scoped receiver on port 8771 and starts serving before
+mDNS registration, using a fresh 12-hex-digit service instance and host
+label each session. As in Owly, flag 0x089 and the announcement burst count,
+interval and pause come from the upstream protocol and lease contract.
+KDrop uses its own private, persistent TLS identity. The previous application
+used a long UUID-based service instance and reused the host name across
+sessions. Their impact on Apple caching requires physical testing.
+
+The application shows an active receiver after the helper reports ownership,
+a bound listener and successful local registration. It monitors the owned
+lease and receiver. Loss of either clears the UI state and pending work.
+Owly’s public mDNS registration handle provides no acknowledgement from a
+peer. Local readiness cannot establish over-the-air delivery. Dropping the
+handle schedules a best-effort DNS goodbye. Normal release uses the owned
+lease ID and waits for owlyd's response. Closing the main window with the
+tray active leaves this session running until expiry, Stop, or Quit.
+
+The diagnostics view reports versions, lease ownership, listening and local
+mDNS state, discovery, supported wake at scan time and a bounded list of
+24 UTC lifecycle events. It excludes device names, network addresses,
+filenames, paths and raw errors. Its loopback regression verifies the
+actual pinned TLS `/Discover` handshake and name check. Testing a real Apple
+device requires the physical acceptance procedure.
 
 ## JSON-lines protocol
 
@@ -44,7 +84,7 @@ started with an argument vector and a validated `KDROP_DEVICE_NAME`; no shell
 is involved. `backend.ready` includes protocol and Owly versions. Events and
 command replies are structured JSON; stderr is diagnostic only.
 
-Commands are `probe`, `start`, `stop`, `discover`, `accept`, `decline`, `send`,
+Commands are `status`, `probe`, `start`, `stop`, `discover`, `accept`, `decline`, `send`,
 and `cancel`. A start request carries an absolute `destination`, a validated
 `display_name`, and `confirm_exclusive` after the UI's explicit confirmation.
 The `start` and `radio.started` messages include destination and display name.

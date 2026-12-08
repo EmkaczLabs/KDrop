@@ -18,7 +18,9 @@
 class OwlyController final : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(QString sessionDiagnostics READ sessionDiagnostics NOTIFY sessionDiagnosticsChanged)
     Q_PROPERTY(bool backendReady READ backendReady NOTIFY backendReadyChanged)
+    Q_PROPERTY(bool radioLeaseOwned READ radioLeaseOwned NOTIFY sessionDiagnosticsChanged)
     Q_PROPERTY(bool radioActive READ radioActive NOTIFY radioActiveChanged)
     Q_PROPERTY(bool radioStarting READ radioStarting NOTIFY radioStartingChanged)
     Q_PROPERTY(bool confirmationRequired READ confirmationRequired NOTIFY confirmationRequiredChanged)
@@ -43,7 +45,9 @@ public:
     explicit OwlyController(bool mockMode = false, QObject *parent = nullptr);
     ~OwlyController() override;
 
+    QString sessionDiagnostics() const;
     bool backendReady() const { return m_backendReady; }
+    bool radioLeaseOwned() const { return m_leaseOwned; }
     bool radioActive() const { return m_radioActive; }
     bool radioStarting() const { return m_radioStarting; }
     bool confirmationRequired() const { return m_confirmationRequired; }
@@ -88,6 +92,7 @@ public:
     Q_INVOKABLE void shutdown();
 
 Q_SIGNALS:
+    void sessionDiagnosticsChanged();
     void backendReadyChanged();
     void radioActiveChanged();
     void radioStartingChanged();
@@ -144,6 +149,7 @@ private:
     void consumeOutput();
     void handleMessage(const QJsonObject &message);
     void setError(const QString &message);
+    void recordSessionEvent(const QString &description);
     void setBackendReady(bool ready);
     void setRadioActive(bool active);
     void setRadioStarting(bool starting);
@@ -168,6 +174,12 @@ private:
     QString m_radioMode;
     QString m_destination;
     QString m_error;
+    QString m_backendVersion;
+    QString m_owlyVersion;
+    QStringList m_sessionEvents;
+    bool m_leaseOwned = false;
+    bool m_receiverActive = false;
+    bool m_mdnsRegistered = false;
     QString m_pendingStartRequestId;
     int m_visibilityDurationSeconds = 600;
     int m_historyRetention = 100;

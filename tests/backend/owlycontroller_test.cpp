@@ -475,6 +475,9 @@ private Q_SLOTS:
 
         controller.handleMessage({{QStringLiteral("event"), QStringLiteral("radio.started")},
                                   {QStringLiteral("request_id"), QStringLiteral("start-1")},
+                                  {QStringLiteral("radio_owned"), true},
+                                  {QStringLiteral("receiver_active"), true},
+                                  {QStringLiteral("mdns_registered"), true},
                                   {QStringLiteral("mode"), QStringLiteral("shared")},
                                   {QStringLiteral("destination"), QStringLiteral("/tmp/kdrop-test")}});
 
@@ -482,6 +485,49 @@ private Q_SLOTS:
         QVERIFY(!controller.radioStarting());
         QCOMPARE(controller.radioMode(), QStringLiteral("shared"));
         QCOMPARE(controller.destination(), QStringLiteral("/tmp/kdrop-test"));
+    }
+
+    void leaseLossAndRegistrationFailuresCannotLeaveAReadyReceiver()
+    {
+        OwlyController controller(true);
+        controller.handleMessage({{QStringLiteral("event"), QStringLiteral("radio.started")},
+                                  {QStringLiteral("radio_owned"), true},
+                                  {QStringLiteral("receiver_active"), true},
+                                  {QStringLiteral("mdns_registered"), false}});
+        QVERIFY(!controller.radioActive());
+        QVERIFY(!controller.error().isEmpty());
+
+        controller.handleMessage({{QStringLiteral("event"), QStringLiteral("radio.started")},
+                                  {QStringLiteral("radio_owned"), true},
+                                  {QStringLiteral("receiver_active"), true},
+                                  {QStringLiteral("mdns_registered"), true}});
+        QVERIFY(controller.radioActive());
+        controller.handleMessage({{QStringLiteral("event"), QStringLiteral("session.ended")},
+                                  {QStringLiteral("code"), QStringLiteral("lease_ended")}});
+        QVERIFY(!controller.radioActive());
+        QVERIFY(controller.error().contains(QStringLiteral("lease")));
+        QVERIFY(controller.sessionDiagnostics().contains(QStringLiteral("mDNS registered: no")));
+        controller.handleMessage({{QStringLiteral("event"), QStringLiteral("session.ended")},
+                                  {QStringLiteral("code"), QStringLiteral("release_unconfirmed")},
+                                  {QStringLiteral("radio_owned"), true}});
+        QVERIFY(controller.radioLeaseOwned());
+        QVERIFY(controller.sessionDiagnostics().contains(QStringLiteral("Radio lease held: yes")));
+    }
+
+    void newScanClearsExpiredPeersAndReportOmitsPrivateErrorDetails()
+    {
+        OwlyController controller(true);
+        controller.handleMessage({{QStringLiteral("event"), QStringLiteral("device.found")},
+                                  {QStringLiteral("peer_id"), QStringLiteral("example")},
+                                  {QStringLiteral("name"), QStringLiteral("private-device-name")}});
+        QVERIFY(!controller.devices().isEmpty());
+        controller.handleMessage({{QStringLiteral("event"), QStringLiteral("discovery.started")}});
+        QVERIFY(controller.devices().isEmpty());
+        for (int i = 0; i < 30; ++i)
+            controller.handleMessage({{QStringLiteral("event"), QStringLiteral("error")},
+                                      {QStringLiteral("message"), QStringLiteral("/private/filename")}});
+        QCOMPARE(controller.m_sessionEvents.size(), 24);
+        QVERIFY(!controller.sessionDiagnostics().contains(QStringLiteral("private")));
     }
 
     void confirmationAndMatchingErrorReleaseStartGuard()

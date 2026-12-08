@@ -93,6 +93,7 @@ int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("KDrop"));
+    QApplication::setDesktopFileName(QStringLiteral("com.github.EmkaczLabs.KDrop"));
     QApplication::setOrganizationName(QStringLiteral("EmkaczLabs"));
     QApplication::setOrganizationDomain(QStringLiteral("github.com"));
     QApplication::setQuitOnLastWindowClosed(false);
@@ -289,8 +290,6 @@ int main(int argc, char *argv[])
                                                                        const QStringList &urls) {
         clearPendingOffer(id);
         tray.setError({});
-        if (paths.isEmpty())
-            return;
         QStringList names;
         for (const auto &path : paths)
             names.append(QFileInfo(path).fileName());
@@ -389,7 +388,11 @@ int main(int argc, char *argv[])
     QObject::connect(&tray, &KDrop::Platform::SystemTray::openReceiveFolderRequested,
                      &controller, &OwlyController::requestOpenReceiveFolder);
     QObject::connect(&tray, &KDrop::Platform::SystemTray::settingsRequested,
-                     &tray, presentWindow);
+                     &app, [presentWindow, rootGuard] {
+        presentWindow();
+        if (rootGuard)
+            QMetaObject::invokeMethod(rootGuard, "openSettings", Qt::QueuedConnection);
+    });
     QObject::connect(&tray, &KDrop::Platform::SystemTray::quitRequested, &app, &QCoreApplication::quit);
     QObject::connect(&singleInstance, &KDrop::Platform::SingleInstance::activationRequested,
                      &tray, &KDrop::Platform::SystemTray::openRequested);

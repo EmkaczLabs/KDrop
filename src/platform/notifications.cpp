@@ -7,6 +7,16 @@ using namespace Qt::StringLiterals;
 
 namespace KDrop::Platform {
 namespace {
+constexpr QLatin1StringView NotificationComponent("com.github.EmkaczLabs.KDrop");
+
+KNotification *createNotification(const QString &eventId, KNotification::NotificationFlags flags, QObject *parent)
+{
+    auto *notification = new KNotification(eventId, flags, parent);
+    notification->setComponentName(NotificationComponent);
+    notification->setAutoDelete(true);
+    return notification;
+}
+
 bool isBidiControl(ushort value)
 {
     return value == 0x061c || value == 0x200e || value == 0x200f
@@ -130,11 +140,11 @@ void Notifications::showIncomingOffer(const IncomingOffer &offer)
 {
     if (!m_enabled || offer.requestId.isEmpty() || offer.requestId.size() > 128)
         return;
-    dismissIncomingOffer(offer.requestId);
     if (!m_offerActionRouter.registerOffer(offer.requestId))
         return;
-    auto *notification = new KNotification(u"incomingTransfer"_s, KNotification::Persistent, this);
-    notification->setAutoDelete(true);
+    // Let Plasma expire the popup if the offer ends before KF6 gets its D-Bus
+    // notification ID. The application still tracks the offer until the backend ends it.
+    auto *notification = createNotification(u"incomingTransfer"_s, KNotification::CloseOnTimeout, this);
     notification->setTitle(sanitizeNotificationText(
         tr("Incoming AirDrop offer from %1").arg(sanitizeNotificationText(offer.senderName, 180)), 256));
 
@@ -154,23 +164,23 @@ void Notifications::showIncomingOffer(const IncomingOffer &offer)
         if (offer.fileNames.size() > count)
             details.append(tr("and %1 more files").arg(offer.fileNames.size() - count));
     }
-    notification->setText(sanitizeNotificationText(details.join(u" · "_s), 2048));
+    notification->setText(sanitizeNotificationText(details.join(u" · "_s), 2048).toHtmlEscaped());
     notification->setIconName(u"kdrop"_s);
     notification->setUrgency(KNotification::NormalUrgency);
 
     auto *accept = notification->addAction(tr("Accept"));
     auto *decline = notification->addAction(tr("Decline"));
     const QString id = offer.requestId;
-    connect(accept, &KNotificationAction::activated, this, [this, id] {
-        if (m_offerActionRouter.dispatch(id, true))
-            dismissIncomingOffer(id);
-    });
-    connect(decline, &KNotificationAction::activated, this, [this, id] {
-        if (m_offerActionRouter.dispatch(id, false))
-            dismissIncomingOffer(id);
-    });
-    m_offers.insert(offer.requestId, notification);
     const QPointer<KNotification> trackedNotification(notification);
+    const auto dispatch = [this, id, trackedNotification](bool accepted) {
+        if (m_offers.value(id) != trackedNotification || !m_offerActionRouter.dispatch(id, accepted))
+            return;
+        if (m_offers.value(id) == trackedNotification)
+            dismissIncomingOffer(id);
+    };
+    connect(accept, &KNotificationAction::activated, this, [dispatch] { dispatch(true); });
+    connect(decline, &KNotificationAction::activated, this, [dispatch] { dispatch(false); });
+    m_offers.insert(id, notification);
     connect(notification, &KNotification::closed, this, [this, id, trackedNotification] {
         if (m_offers.value(id) == trackedNotification) {
             m_offers.remove(id);
@@ -193,26 +203,25 @@ void Notifications::showTransferComplete(const QStringList &displayNames, const 
 {
     if (!m_enabled)
         return;
-    auto *notification = new KNotification(u"transferComplete"_s, KNotification::CloseOnTimeout, this);
+    auto *notification = createNotification(u"transferComplete"_s, KNotification::CloseOnTimeout, this);
     notification->setTitle(tr("AirDrop transfer complete"));
     QStringList visibleNames;
     for (qsizetype i = 0; i < qMin(displayNames.size(), 8); ++i)
         visibleNames.append(sanitizeNotificationText(displayNames.at(i), 180));
     if (displayNames.size() > visibleNames.size())
         visibleNames.append(tr("and %1 more files").arg(displayNames.size() - visibleNames.size()));
-    notification->setText(sanitizeNotificationText(visibleNames.join(u" · "_s), 2048));
+    notification->setText(sanitizeNotificationText(visibleNames.join(u" · "_s), 2048).toHtmlEscaped());
     notification->setIconName(u"kdrop"_s);
-    const auto files = receivedPaths;
-    const auto folder = destination;
-    auto *open = notification->addAction(receivedPaths.size() > 1 ? tr("Open files") : tr("Open file"));
-    auto *openFolder = notification->addAction(tr("Open containing folder"));
-    connect(open, &KNotificationAction::activated, this, [this, files] {
-        Q_EMIT openReceivedFileRequested(files);
-    });
-    connect(openFolder, &KNotificationAction::activated, this, [this, folder] {
-        Q_EMIT openDestinationRequested(folder);
-    });
-    notification->setAutoDelete(true);
+    if (!receivedPaths.isEmpty()) {
+        auto *open = notification->addAction(receivedPaths.size() > 1 ? tr("Open files") : tr("Open file"));
+        auto *openFolder = notification->addAction(tr("Open containing folder"));
+        connect(open, &KNotificationAction::activated, this, [this, receivedPaths] {
+            Q_EMIT openReceivedFileRequested(receivedPaths);
+        });
+        connect(openFolder, &KNotificationAction::activated, this, [this, destination] {
+            Q_EMIT openDestinationRequested(destination);
+        });
+    }
     notification->sendEvent();
 }
 
@@ -220,11 +229,10 @@ void Notifications::showTransferFailure(const QString &message)
 {
     if (!m_enabled)
         return;
-    auto *notification = new KNotification(u"transferFailed"_s, KNotification::CloseOnTimeout, this);
+    auto *notification = createNotification(u"transferFailed"_s, KNotification::CloseOnTimeout, this);
     notification->setTitle(tr("AirDrop transfer failed"));
-    notification->setText(sanitizeNotificationText(message, 1024));
+    notification->setText(sanitizeNotificationText(message, 1024).toHtmlEscaped());
     notification->setIconName(u"dialog-error"_s);
-    notification->setAutoDelete(true);
     notification->sendEvent();
 }
 

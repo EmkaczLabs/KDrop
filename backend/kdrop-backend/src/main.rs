@@ -1,14 +1,17 @@
+mod discovery;
+mod wake;
+
 use std::collections::{HashMap, HashSet};
-use std::future::Future;
 use std::net::{Ipv6Addr, SocketAddrV6};
 use std::path::PathBuf;
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use owly_airdrop::driver::mdns::{Browse, Mdns, Registration};
+use owly_airdrop::driver::mdns::{Mdns, Registration};
 use owly_airdrop::driver::receiver::{Options as ReceiverOptions, Receiver, ReceiverEvent};
 use owly_airdrop::driver::sender::{Event as SendEvent, Payload, Sender};
 use owly_airdrop::driver::tls::Identity;
-use owly_airdrop::proto::mdns::{BrowseEvent, Burst, Found, SUPPORTS_DVZIP, Service};
+use owly_airdrop::proto::mdns::{self, Burst, RECEIVER_FLAGS, SUPPORTS_DVZIP, Service};
 use owly_airdrop::proto::messages::Offer;
 use owlyd::api::{self, LinkInfo, RadioProxy};
 use serde_json::{Value, json};
@@ -19,7 +22,7 @@ use tokio::time::timeout;
 use uuid::Uuid;
 
 const RECEIVER_PORT: u16 = 8771;
-const AIRDROP_FLAGS: u32 = 0x089;
+
 const MAX_COMMAND_BYTES: usize = 1 << 20;
 const MAX_BROWSE_SECONDS: u64 = 120;
 const MAX_COMPRESSED_UPLOAD_BYTES: u64 = 8 << 30;
@@ -36,10 +39,15 @@ enum Event {
         generation: u64,
         event: Box<ReceiverEvent>,
     },
-    Browse {
+    Scan {
         generation: u64,
-        event: BrowseEvent,
+        update: discovery::Update,
     },
+    SessionEnded {
+        generation: u64,
+        reason: &'static str,
+    },
+
     DiscoveryFinished {
         generation: u64,
     },
@@ -71,7 +79,9 @@ struct App {
     next_transfer_id: u64,
     receiver_generation: u64,
     browse_generation: u64,
-    peers: HashMap<String, Found>,
+    peers: HashMap<String, discovery::Peer>,
+    monitor_task: Option<JoinHandle<()>>,
+    wake: Weak<zbus::Connection>,
     browse_task: Option<JoinHandle<()>>,
     outgoing: HashMap<String, JoinHandle<()>>,
 }
@@ -84,7 +94,7 @@ impl App {
             _connection: None,
             lease: None,
             link: None,
-            service_id: format!("KDrop-{}", Uuid::new_v4().simple()),
+            service_id: String::new(),
             destination: default_destination(),
             display_name: computer_name(),
             confirmed_radio_impact: false,
@@ -97,6 +107,8 @@ impl App {
             receiver_generation: 0,
             browse_generation: 0,
             peers: HashMap::new(),
+            monitor_task: None,
+            wake: Weak::new(),
             browse_task: None,
             outgoing: HashMap::new(),
         }
@@ -113,7 +125,8 @@ impl App {
                 "radio_owned": self.lease.is_some(),
                 "interface": self.link.as_ref().map(|link| link.interface.clone()),
                 "destination": self.destination,
-                "receiver_active": self.server_task.is_some(),
+                "receiver_active": self.server_task.as_ref().is_some_and(|task| !task.is_finished()),
+                "mdns_registered": self.registration.is_some(),
                 "discovering": self.browse_task.is_some(),
                 "pending_offers": self.pending.len(),
             })),
@@ -155,7 +168,12 @@ impl App {
                     }
                 }
             }
-            "stop" => self.stop().await.map(|()| json!({"event": "stopped"})),
+            "stop" => Ok(match self.stop().await {
+                Ok(()) => json!({"event": "stopped", "radio_owned": false}),
+                Err(_) => {
+                    json!({"event": "session.ended", "code":"release_unconfirmed", "radio_owned": self.lease.is_some()})
+                }
+            }),
             "discover" => {
                 let duration = input
                     .get("duration_seconds")
@@ -216,7 +234,11 @@ impl App {
                 }
                 value
             }
-            Err(message) => error_response(request_id, &message),
+            Err(message) => {
+                let mut value = error_response(request_id, &message);
+                value["radio_owned"] = json!(self.lease.is_some());
+                value
+            }
         }
     }
 
@@ -260,6 +282,7 @@ impl App {
             .map_err(|e| format!("Owly did not grant a radio lease: {e}"))?;
         // Keep every fallible setup step after acquire in this result. Any
         // failure reaches one cleanup path that releases only this lease.
+        let service_id = mdns::service_id(Uuid::new_v4().as_bytes()[..6].try_into().unwrap());
         let setup = async {
             let link = LinkInfo::from_dict(&link_data)
                 .ok_or_else(|| "Owly returned an invalid leased link".to_string())?;
@@ -267,6 +290,9 @@ impl App {
                 .address
                 .parse()
                 .map_err(|_| "Owly returned an invalid link-local IPv6 address".to_string())?;
+            if !ip.is_unicast_link_local() || link.index == 0 {
+                return Err("Owly did not return a scoped link-local interface".to_string());
+            }
             let addr = SocketAddrV6::new(ip, RECEIVER_PORT, 0, link.index);
             let identity_dir = data_directory()?.join("identity");
             ensure_private_directory(&identity_dir).map_err(|e| {
@@ -283,6 +309,8 @@ impl App {
             let (receiver, receiver_events) = Receiver::bind(addr, &identity, options)
                 .await
                 .map_err(|e| format!("cannot bind AirDrop receiver on the Owly link: {e}"))?;
+            // As in owly receive, run the bound listener before advertising it.
+            let server = tokio::spawn(receiver.run());
             let burst = link.announce.map(|announcement| Burst {
                 count: announcement.count,
                 interval: announcement.interval,
@@ -290,26 +318,36 @@ impl App {
             });
             let mdns = Mdns::new(link.index).with_burst(burst);
             let service = Service {
-                instance: self.service_id.clone(),
-                host: mdns_host_name(),
+                instance: service_id.clone(),
+                host: format!("kdrop-{service_id}"),
                 port: RECEIVER_PORT,
                 addr: ip,
-                flags: AIRDROP_FLAGS,
+                flags: RECEIVER_FLAGS,
             };
             let registration = mdns
                 .register(service)
                 .await
                 .map_err(|error| format!("cannot announce KDrop over mDNS: {error}"))?;
-            Ok((link, receiver, receiver_events, registration))
+            Ok((link, server, receiver_events, registration))
         }
         .await;
-        let (link, receiver, mut receiver_events, registration) =
-            release_lease_on_setup_error(setup, || async {
-                radio.release(lease).await.map_err(|error| {
-                    format!("failed to release KDrop's Owly lease {lease}: {error}")
-                })
-            })
-            .await?;
+        let (link, server_task, mut receiver_events, registration) = match setup {
+            Ok(value) => value,
+            Err(setup_error) => match radio.release(lease).await {
+                Ok(()) => return Err(setup_error),
+                Err(release_error) => {
+                    // Keep the exact lease handle so `stop` can retry release.
+                    // Dropping these only when the helper exits is the final
+                    // Owly owner disconnect fallback, not our first cleanup.
+                    self.radio = Some(radio);
+                    self._connection = Some(connection);
+                    self.lease = Some(lease);
+                    return Err(format!(
+                        "{setup_error}; additionally failed to release the acquired Owly lease: {release_error}; KDrop retained the lease so Stop can retry"
+                    ));
+                }
+            },
+        };
         let event_tx = self.event_tx.clone();
         self.receiver_generation = self.receiver_generation.wrapping_add(1);
         let receiver_generation = self.receiver_generation;
@@ -325,8 +363,44 @@ impl App {
                     break;
                 }
             }
+            let _ = event_tx.send(Event::SessionEnded {
+                generation: receiver_generation,
+                reason: "receiver_ended",
+            });
         });
-        let server_task = tokio::spawn(receiver.run());
+        let tx = self.event_tx.clone();
+        let lease_proxy = radio.clone();
+        let server = server_task.abort_handle();
+        self.monitor_task = Some(tokio::spawn(async move {
+            let mut consecutive_errors = 0;
+            loop {
+                tokio::time::sleep(Duration::from_secs(2)).await;
+                let reason = if server.is_finished() {
+                    "receiver_ended"
+                } else {
+                    match timeout(Duration::from_secs(4), lease_proxy.lease()).await {
+                        Ok(Ok(actual)) if actual == lease => {
+                            consecutive_errors = 0;
+                            continue;
+                        }
+                        Ok(Ok(_)) => "lease_ended",
+                        _ => {
+                            consecutive_errors += 1;
+                            if consecutive_errors < 3 {
+                                continue;
+                            }
+                            "daemon_unreachable"
+                        }
+                    }
+                };
+                let _ = tx.send(Event::SessionEnded {
+                    generation: receiver_generation,
+                    reason,
+                });
+                return;
+            }
+        }));
+        self.service_id = service_id;
         self.radio = Some(radio);
         self._connection = Some(connection);
         self.lease = Some(lease);
@@ -341,6 +415,8 @@ impl App {
             "mode": mode,
             "issues": report.get("issues").cloned().unwrap_or(Value::Array(Vec::new())),
             "receiver_active": true,
+            "mdns_registered": true,
+            "burst_count": link.announce.map(|a| a.count),
             "destination": self.destination,
             "display_name": self.display_name,
             "receive_progress": false,
@@ -366,6 +442,9 @@ impl App {
     async fn stop(&mut self) -> Result<(), String> {
         self.stop_discovery();
         self.receiver_generation = self.receiver_generation.wrapping_add(1);
+        if let Some(task) = self.monitor_task.take() {
+            task.abort();
+        }
         self.registration.take(); // Dropping the registration sends a DNS-SD goodbye.
         let mut cancelled_incoming = HashSet::new();
         for (transfer_id, request) in self.pending.drain() {
@@ -400,22 +479,26 @@ impl App {
             task.abort();
             let _ = self.event_tx.send(Event::Json(json!({"event": "transfer.cancelled", "transfer_id": transfer_id, "phase": "outgoing"})));
         }
-        let Some(lease) = self.lease.take() else {
+        let Some(lease) = self.lease else {
             self.radio = None;
             self._connection = None;
             self.link = None;
             return Ok(());
         };
-        let result = if let Some(radio) = self.radio.take() {
+        let result = if let Some(radio) = self.radio.as_ref() {
             radio
                 .release(lease)
                 .await
-                .map_err(|e| format!("failed to release KDrop's Owly lease {lease}: {e}"))
+                .map_err(|e| format!("failed to release KDrop's Owly lease: {e}"))
         } else {
             Err("KDrop lost its radio proxy before releasing its lease".to_string())
         };
-        self._connection = None;
-        self.link = None;
+        if result.is_ok() {
+            self.lease = None;
+            self.radio = None;
+            self._connection = None;
+            self.link = None;
+        }
         result
     }
 
@@ -423,34 +506,53 @@ impl App {
         if self.lease.is_none() {
             return Err("start KDrop first to acquire an Owly radio lease".into());
         }
-        self.stop_discovery();
         let link = self.link.as_ref().ok_or("leased link is unavailable")?;
-        let mut browse: Browse = Mdns::new(link.index)
-            .browse()
-            .await
-            .map_err(|e| format!("cannot browse AirDrop services: {e}"))?;
-        let event_tx = self.event_tx.clone();
+        let radio = self.radio.clone().ok_or("leased radio is unavailable")?;
+        let index = link.index;
+        let local = link.address.parse().map_err(|_| "invalid leased address")?;
+        let sender = Sender::new(owly_airdrop::proto::sender::Config::new(
+            self.display_name.clone(),
+            self.service_id.clone(),
+        ))
+        .map_err(|_| "could not prepare AirDrop discovery")?;
+        self.stop_discovery();
+        self.peers.clear();
         let generation = self.browse_generation;
-        let task = tokio::spawn(async move {
-            let deadline = tokio::time::sleep(Duration::from_secs(seconds));
-            tokio::pin!(deadline);
-            loop {
-                tokio::select! {
-                    _ = &mut deadline => break,
-                    event = browse.events.recv() => match event {
-                        Some(event) => {
-                            if event_tx.send(Event::Browse { generation, event }).is_err() { break; }
-                        }
-                        None => break,
-                    }
-                }
-            }
-            let _ = event_tx.send(Event::DiscoveryFinished { generation });
-        });
-        self.browse_task = Some(task);
+        let tx = self.event_tx.clone();
+        let scan = discovery::Scan {
+            index,
+            local,
+            generation,
+            tx: tx.clone(),
+            sender,
+        };
+        let wake = self.wake_guard().await;
+        let ble_active = wake.is_some();
+        self.browse_task = Some(tokio::spawn(async move {
+            let _wake = wake;
+            let _ = timeout(Duration::from_secs(seconds), async {
+                tokio::join!(scan.mdns(), scan.peers(radio));
+            })
+            .await;
+            let _ = tx.send(Event::DiscoveryFinished { generation });
+        }));
         Ok(
-            json!({"event": "discovery.started", "duration_seconds": seconds, "source": "AirDrop mDNS"}),
+            json!({"event": "discovery.started", "duration_seconds": seconds, "ble_active": ble_active}),
         )
+    }
+
+    async fn wake_guard(&mut self) -> Option<Arc<zbus::Connection>> {
+        if let Some(existing) = self.wake.upgrade() {
+            return Some(existing);
+        }
+        let guard = Arc::new(
+            timeout(Duration::from_secs(2), wake::register())
+                .await
+                .ok()?
+                .ok()?,
+        );
+        self.wake = Arc::downgrade(&guard);
+        Some(guard)
     }
 
     async fn send(&mut self, input: &Value) -> Result<Value, String> {
@@ -468,21 +570,27 @@ impl App {
             .clone();
         let paths = selected_files(input.get("files"))?;
         let transfer_id = Uuid::new_v4().to_string();
-        let Some(link) = self.link.as_ref() else {
-            return Err("leased link is unavailable".into());
-        };
-        let receiver_addr = SocketAddrV6::new(peer.addr, peer.port, 0, link.index);
+        let receiver_addr = peer.address;
+        let wake = self.wake_guard().await;
         let sender_name = self.display_name.clone();
         let sender_id = self.service_id.clone();
         let (progress_tx, mut progress_rx) = mpsc::unbounded_channel();
         let event_tx = self.event_tx.clone();
         let transfer_id_for_task = transfer_id.clone();
         let task = tokio::spawn(async move {
+            let _wake = wake;
             let config = owly_airdrop::proto::sender::Config::new(sender_name, sender_id);
             let result = match Sender::new(config) {
                 Ok(sender) => {
                     let payload = Payload::Files(paths);
-                    let send = sender.send(receiver_addr, &payload, peer.flags, Some(progress_tx));
+                    let send = async {
+                        // Discovery results may outlive the browse window. Refresh /Discover
+                        // before sending an offer and give the BLE wake time to reach the phone.
+                        discovery::reconfirm(&sender, receiver_addr, &peer.name).await?;
+                        sender
+                            .send(receiver_addr, &payload, peer.flags, Some(progress_tx))
+                            .await
+                    };
                     tokio::pin!(send);
                     loop {
                         tokio::select! {
@@ -520,32 +628,61 @@ impl App {
     fn handle_background_event(&mut self, event: Event) -> Option<Value> {
         match event {
             Event::Json(value) => Some(value),
-            Event::Browse { generation, .. } if generation != self.browse_generation => None,
-            Event::Browse {
-                event: BrowseEvent::Found(found),
-                ..
-            } => {
-                let id = found.instance.clone();
-                self.peers.insert(id.clone(), found.clone());
-                Some(json!({
-                    "event": "device.found",
-                    "peer_id": id,
-                    "name": found.instance,
-                    "host": found.host,
-                    "port": found.port,
-                    "signal_strength_dbm": null,
-                "capabilities": {"airdrop": true, "supports_dvzip": found.flags & SUPPORTS_DVZIP != 0},
-                }))
+            Event::Scan { generation, .. } | Event::DiscoveryFinished { generation }
+                if generation != self.browse_generation =>
+            {
+                None
             }
-            Event::Browse {
-                event: BrowseEvent::Lost(id),
+            Event::Scan {
+                update: discovery::Update::Listed(mut peer),
                 ..
             } => {
+                let key = match self.peers.iter().find(|(_, p)| p.address == peer.address) {
+                    Some((key, prior)) => {
+                        // An actual TXT record takes precedence over assumed Apple flags.
+                        if prior.mdns && !peer.mdns {
+                            peer.flags = prior.flags;
+                        }
+                        peer.mdns |= prior.mdns;
+                        peer.awdl |= prior.awdl;
+                        key.clone()
+                    }
+                    None if self.peers.len() < 128 => Uuid::new_v4().to_string(),
+                    None => return None,
+                };
+                let message = json!({"event":"device.found", "peer_id":key, "name":peer.name,
+                    "capabilities":{"airdrop":true, "supports_dvzip":peer.flags & SUPPORTS_DVZIP != 0}});
+                self.peers.insert(key, peer);
+                Some(message)
+            }
+            Event::Scan {
+                update: discovery::Update::Lost { addr, mdns },
+                ..
+            } => {
+                let (id, peer) = self.peers.iter_mut().find(|(_, p)| p.address == addr)?;
+                if mdns {
+                    peer.mdns = false;
+                } else {
+                    peer.awdl = false;
+                }
+                if peer.mdns || peer.awdl {
+                    return None;
+                }
+                let id = id.clone();
                 self.peers.remove(&id);
-                Some(json!({"event": "device.lost", "peer_id": id}))
+                Some(json!({"event":"device.lost","peer_id":id}))
             }
-            Event::DiscoveryFinished { generation } if generation != self.browse_generation => None,
-            Event::DiscoveryFinished { .. } => Some(json!({"event": "discovery.finished"})),
+            Event::Scan { update, .. } => {
+                Some(json!({"event":"discovery.warning", "code":match update {
+                    discovery::Update::MdnsUnavailable => "mdns_unavailable",
+                    _ => "peers_unavailable",
+                }}))
+            }
+            Event::DiscoveryFinished { .. } => {
+                self.browse_task.take();
+                Some(json!({"event":"discovery.finished","receivers":self.peers.len()}))
+            }
+            Event::SessionEnded { .. } => None, // handled asynchronously in the event loop
             Event::Receiver { generation, .. } if generation != self.receiver_generation => None,
             Event::Receiver { event, .. } => self.handle_receiver_event(*event),
             Event::SenderProgress { transfer_id, event } => match event {
@@ -711,7 +848,15 @@ async fn main() {
             },
             event = event_rx.recv() => match event {
                 Some(event) => {
-                    if let Some(value) = app.handle_background_event(event)
+                    let message = match event {
+                        Event::SessionEnded { generation, reason } if generation == app.receiver_generation => {
+                            // Only our exact lease ID may be released, even if owlyd reassigned the radio.
+                            let release_confirmed = app.stop().await.is_ok();
+                            Some(json!({"event":"session.ended", "code": reason, "release_confirmed": release_confirmed, "radio_owned": app.lease.is_some()}))
+                        }
+                        event => app.handle_background_event(event),
+                    };
+                    if let Some(value) = message
                         && write_json_line(&mut stdout, &value).await.is_err() { break; }
                 }
                 None => break,
@@ -814,25 +959,6 @@ fn data_directory() -> Result<PathBuf, String> {
     Ok(path.join("kdrop"))
 }
 
-async fn release_lease_on_setup_error<T, Release, ReleaseFuture>(
-    setup: Result<T, String>,
-    release: Release,
-) -> Result<T, String>
-where
-    Release: FnOnce() -> ReleaseFuture,
-    ReleaseFuture: Future<Output = Result<(), String>>,
-{
-    match setup {
-        Ok(value) => Ok(value),
-        Err(setup_error) => match release().await {
-            Ok(()) => Err(setup_error),
-            Err(release_error) => Err(format!(
-                "{setup_error}; additionally failed to release the acquired Owly lease: {release_error}"
-            )),
-        },
-    }
-}
-
 fn ensure_private_directory(path: &std::path::Path) -> std::io::Result<()> {
     #[cfg(unix)]
     {
@@ -929,27 +1055,62 @@ fn computer_name() -> String {
         .unwrap_or_else(|| "KDrop Linux".to_string())
 }
 
-fn mdns_host_name() -> String {
-    let source = std::env::var("HOSTNAME").unwrap_or_else(|_| "kdrop".to_string());
-    let sanitized = source
-        .chars()
-        .filter(|ch| ch.is_ascii_alphanumeric() || *ch == '-')
-        .collect::<String>();
-    let sanitized = sanitized
-        .trim_matches('-')
-        .chars()
-        .take(63)
-        .collect::<String>();
-    if sanitized.is_empty() {
-        "kdrop".into()
-    } else {
-        sanitized
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn confirmed_routes_share_an_opaque_key_and_expire_independently() {
+        use discovery::{Peer, Update};
+        let (tx, _) = mpsc::unbounded_channel();
+        let mut app = App::new(tx);
+        let addr = SocketAddrV6::new("fe80::2".parse().unwrap(), 8770, 0, 3);
+        let found = |generation, mdns| Event::Scan {
+            generation,
+            update: Update::Listed(Peer {
+                address: addr,
+                name: "Example".into(),
+                flags: if mdns {
+                    RECEIVER_FLAGS
+                } else {
+                    RECEIVER_FLAGS | SUPPORTS_DVZIP
+                },
+                mdns,
+                awdl: !mdns,
+            }),
+        };
+        let lost = |mdns| Event::Scan {
+            generation: 0,
+            update: Update::Lost { addr, mdns },
+        };
+        let first = app.handle_background_event(found(0, true)).unwrap();
+        let second = app.handle_background_event(found(0, false)).unwrap();
+        assert_eq!(first["peer_id"], second["peer_id"]);
+        assert!(Uuid::parse_str(first["peer_id"].as_str().unwrap()).is_ok());
+        assert_eq!(second["capabilities"]["supports_dvzip"], false);
+        assert!(app.handle_background_event(lost(false)).is_none());
+        assert_eq!(app.peers.len(), 1);
+        assert_eq!(
+            app.handle_background_event(lost(true)).unwrap()["event"],
+            "device.lost"
+        );
+        assert!(app.peers.is_empty());
+        app.stop_discovery();
+        assert!(app.handle_background_event(found(0, true)).is_none());
+        assert!(app.peers.is_empty());
+    }
+
+    #[tokio::test]
+    async fn finished_scan_does_not_report_discovery_running() {
+        let (tx, _) = mpsc::unbounded_channel();
+        let mut app = App::new(tx);
+        app.browse_task = Some(tokio::spawn(async {}));
+        app.handle_background_event(Event::DiscoveryFinished { generation: 0 });
+        let status = app.command(json!({"command":"status"})).await;
+        assert_eq!(status["discovering"], false);
+        assert_eq!(status["receiver_active"], false);
+        assert_eq!(status["mdns_registered"], false);
+    }
 
     #[test]
     fn parses_numeric_or_string_transfer_ids() {
@@ -964,36 +1125,6 @@ mod tests {
         let value = json!({"transfer_id": transfer_id_string(u64::MAX)});
         assert_eq!(value["transfer_id"].as_str(), Some("18446744073709551615"));
         assert_eq!(parse_u64(&value["transfer_id"]), Some(u64::MAX));
-    }
-
-    #[tokio::test]
-    async fn setup_failure_attempts_to_release_the_acquired_lease() {
-        use std::sync::atomic::{AtomicBool, Ordering};
-
-        let released = AtomicBool::new(false);
-        let result: Result<(), String> =
-            release_lease_on_setup_error(Err("receiver bind failed".to_string()), || async {
-                released.store(true, Ordering::SeqCst);
-                Ok(())
-            })
-            .await;
-
-        assert_eq!(result, Err("receiver bind failed".to_string()));
-        assert!(released.load(Ordering::SeqCst));
-    }
-
-    #[tokio::test]
-    async fn setup_failure_reports_if_lease_release_also_fails() {
-        let result: Result<(), String> =
-            release_lease_on_setup_error(Err("identity load failed".to_string()), || async {
-                Err("D-Bus release failed".to_string())
-            })
-            .await;
-
-        assert_eq!(
-            result.unwrap_err(),
-            "identity load failed; additionally failed to release the acquired Owly lease: D-Bus release failed"
-        );
     }
 
     #[cfg(unix)]
