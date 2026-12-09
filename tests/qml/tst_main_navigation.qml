@@ -254,4 +254,31 @@ TestCase {
         compare(window.formatFileSize(0), "0 B")
         compare(window.formatFileSize(766976), "749 KB")
     }
+
+    function test_sendWindowHandlesDeclinedOrTimedOut() {
+        controller.radioActive = true
+        controller.backendReady = true
+        controller.devices = [{ peer_id: "peer-1", name: "Phone A" }]
+        controller.transfers = []
+        window.pendingFilePaths = ["/tmp/timeout.png"]
+        const sendWin = window.openSendWindow()
+        sendWin.chosenPeerId = "peer-1"
+        sendWin.chosenPeerName = "Phone A"
+        sendWin.backendRequestId = "req-timeout"
+        sendWin.boundTransferId = "t-timeout"
+        sendWin.requestPhase = "sending"
+
+        controller.transfers = [{
+            transfer_id: "t-timeout",
+            request_id: "req-timeout",
+            direction: "outgoing",
+            state: "declinedOrTimedOut",
+            stage: "",
+            peer_name: "Phone A",
+            files: ["timeout.png"]
+        }]
+        compare(sendWin.requestPhase, "cancelled")
+        verify(sendWin.requestError.length > 0)
+        sendWin.close()
+    }
 }

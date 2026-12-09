@@ -116,8 +116,10 @@ Kirigami.ApplicationWindow {
                 } else if (st === "failed" || st === "interrupted") {
                     requestPhase = "failed"
                     requestError = String(t.error || qsTr("Transfer failed."))
-                } else if (st === "cancelled" || st === "declined") {
+                } else if (st === "cancelled" || st === "declined" || st === "declinedOrTimedOut" || st === "withdrawn") {
                     requestPhase = "cancelled"
+                    if (st === "declinedOrTimedOut")
+                        requestError = qsTr("The recipient declined or did not answer in time.")
                 }
                 return
             }
@@ -435,6 +437,8 @@ Kirigami.ApplicationWindow {
                         root.boundTransfer = null
                         root.requestError = ""
                         root.requestPhase = "selecting"
+                        if (root.airDrop && root.airDrop.radioActive && !root.airDrop.discovering)
+                            root.airDrop.discover(30)
                     }
                 }
 

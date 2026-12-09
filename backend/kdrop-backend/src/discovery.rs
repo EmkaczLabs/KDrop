@@ -279,12 +279,12 @@ impl Scan {
 /// Confirm the choice again before /Ask. Apple devices can rotate their AWDL
 /// address. Names aren't authenticated, but a changed name invalidates the choice.
 pub async fn reconfirm(sender: &Sender, addr: SocketAddrV6, expected: &str) -> std::io::Result<()> {
-    timeout(Duration::from_secs(20), async {
+    timeout(Duration::from_secs(10), async {
         loop {
             match timeout(ATTEMPT, sender.discover(addr)).await {
                 Ok(Ok(Some(peer))) if peer.computer_name == expected => return Ok(()),
                 Ok(Ok(_)) => return Err(std::io::Error::other("Recipient changed or stopped receiving; find devices again")),
-                _ => tokio::time::sleep(Duration::from_millis(500)).await,
+                _ => tokio::time::sleep(Duration::from_millis(750)).await,
             }
         }
     }).await.map_err(|_| std::io::Error::other("Recipient did not answer; unlock it, enable AirDrop for everyone and find devices again"))?

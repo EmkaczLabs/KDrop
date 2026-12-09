@@ -522,6 +522,9 @@ private Q_SLOTS:
                                   {QStringLiteral("name"), QStringLiteral("private-device-name")}});
         QVERIFY(!controller.devices().isEmpty());
         controller.handleMessage({{QStringLiteral("event"), QStringLiteral("discovery.started")}});
+        QVERIFY(!controller.devices().isEmpty());
+        controller.handleMessage({{QStringLiteral("event"), QStringLiteral("device.lost")},
+                                  {QStringLiteral("peer_id"), QStringLiteral("example")}});
         QVERIFY(controller.devices().isEmpty());
         for (int i = 0; i < 30; ++i)
             controller.handleMessage({{QStringLiteral("event"), QStringLiteral("error")},
@@ -757,6 +760,48 @@ private Q_SLOTS:
         QVERIFY(!QFileInfo::exists(nonexistent));
         QVERIFY(controller.m_commands.isEmpty());
         QCOMPARE(controller.m_process.state(), QProcess::NotRunning);
+    }
+
+    void discoveryRecoveryAndTransferStages()
+    {
+        OwlyController controller;
+        controller.m_backendReady = true;
+        controller.handleMessage({{QStringLiteral("event"), QStringLiteral("device.found")},
+                                  {QStringLiteral("peer_id"), QStringLiteral("peer-1")},
+                                  {QStringLiteral("name"), QStringLiteral("iPhone")}});
+        QCOMPARE(controller.devices().size(), 1);
+
+        // Restarting discovery preserves confirmed devices until device.lost arrives.
+        controller.handleMessage({{QStringLiteral("event"), QStringLiteral("discovery.started")},
+                                  {QStringLiteral("ble_active"), true}});
+        QVERIFY(controller.discovering());
+        QCOMPARE(controller.devices().size(), 1);
+
+        controller.handleMessage({{QStringLiteral("event"), QStringLiteral("transfer.started")},
+                                  {QStringLiteral("transfer_id"), QStringLiteral("t-stage")},
+                                  {QStringLiteral("peer_id"), QStringLiteral("peer-1")}});
+        QCOMPARE(controller.transferState(QStringLiteral("t-stage")), QStringLiteral("sending"));
+
+        controller.handleMessage({{QStringLiteral("event"), QStringLiteral("transfer.stage")},
+                                  {QStringLiteral("transfer_id"), QStringLiteral("t-stage")},
+                                  {QStringLiteral("stage"), QStringLiteral("reconfirming_receiver")}});
+        QCOMPARE(controller.transfers().constFirst().toMap().value(QStringLiteral("stage")).toString(),
+                 QStringLiteral("reconfirming_receiver"));
+
+        controller.handleMessage({{QStringLiteral("event"), QStringLiteral("transfer.accepted")},
+                                  {QStringLiteral("transfer_id"), QStringLiteral("t-stage")}});
+        QCOMPARE(controller.transferState(QStringLiteral("t-stage")), QStringLiteral("transferring"));
+        QCOMPARE(controller.transfers().constFirst().toMap().value(QStringLiteral("stage")).toString(),
+                 QStringLiteral("uploading"));
+
+        controller.handleMessage({{QStringLiteral("event"), QStringLiteral("transfer.declined_or_timed_out")},
+                                  {QStringLiteral("transfer_id"), QStringLiteral("t-stage")}});
+        QCOMPARE(controller.transferState(QStringLiteral("t-stage")), QStringLiteral("declinedOrTimedOut"));
+        QVERIFY(controller.transfers().constFirst().toMap().value(QStringLiteral("stage")).toString().isEmpty());
+
+        controller.handleMessage({{QStringLiteral("event"), QStringLiteral("device.lost")},
+                                  {QStringLiteral("peer_id"), QStringLiteral("peer-1")}});
+        QCOMPARE(controller.devices().size(), 0);
     }
 
 private:

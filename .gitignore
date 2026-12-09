@@ -3,3 +3,6 @@
 /pkg/
 *.pkg.tar.zst
 *.pkg.tar.zst.sig
+__pycache__/
+*.py[cod]
+

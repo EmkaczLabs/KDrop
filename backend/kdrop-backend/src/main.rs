@@ -19,7 +19,7 @@ use owly_airdrop::proto::messages::Offer;
 use owlyd::api::{self, LinkInfo, RadioProxy};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 use uuid::Uuid;
@@ -64,6 +64,10 @@ enum Event {
     DiscoveryFinished {
         generation: u64,
     },
+    SenderStage {
+        transfer_id: String,
+        stage: &'static str,
+    },
     SenderProgress {
         transfer_id: String,
         event: SendEvent,
@@ -77,6 +81,7 @@ enum Event {
 struct OutgoingTask {
     task: JoinHandle<()>,
     snapshot_cancelled: Arc<AtomicBool>,
+    cancel_tx: watch::Sender<bool>,
 }
 
 struct App {
@@ -98,8 +103,9 @@ struct App {
     receiver_generation: u64,
     browse_generation: u64,
     peers: HashMap<String, discovery::Peer>,
+    peer_generations: HashMap<String, u64>,
     monitor_task: Option<JoinHandle<()>>,
-    wake: Weak<zbus::Connection>,
+    wake: Weak<wake::WakeRegistration>,
     browse_task: Option<JoinHandle<()>>,
     outgoing: HashMap<String, OutgoingTask>,
 }
@@ -125,6 +131,7 @@ impl App {
             receiver_generation: 0,
             browse_generation: 0,
             peers: HashMap::new(),
+            peer_generations: HashMap::new(),
             monitor_task: None,
             wake: Weak::new(),
             browse_task: None,
@@ -232,9 +239,16 @@ impl App {
                     return error_response(request_id, "transfer_id must be a string");
                 };
                 match self.outgoing.remove(id) {
-                    Some(outgoing) => {
+                    Some(mut outgoing) => {
                         outgoing.snapshot_cancelled.store(true, Ordering::Release);
-                        outgoing.task.abort();
+                        let _ = outgoing.cancel_tx.send(true);
+                        if timeout(Duration::from_secs(2), &mut outgoing.task)
+                            .await
+                            .is_err()
+                        {
+                            outgoing.task.abort();
+                            let _ = timeout(Duration::from_millis(250), outgoing.task).await;
+                        }
                         Ok(
                             json!({"event": "transfer.cancelled", "transfer_id": id, "phase": "outgoing"}),
                         )
@@ -459,7 +473,7 @@ impl App {
     }
 
     async fn stop(&mut self) -> Result<(), String> {
-        self.stop_discovery();
+        self.stop_discovery().await;
         self.receiver_generation = self.receiver_generation.wrapping_add(1);
         if let Some(task) = self.monitor_task.take() {
             task.abort();
@@ -494,9 +508,17 @@ impl App {
             task.abort();
         }
         self.peers.clear();
-        for (transfer_id, outgoing) in self.outgoing.drain() {
+        self.peer_generations.clear();
+        for (transfer_id, mut outgoing) in self.outgoing.drain() {
             outgoing.snapshot_cancelled.store(true, Ordering::Release);
-            outgoing.task.abort();
+            let _ = outgoing.cancel_tx.send(true);
+            if timeout(Duration::from_millis(500), &mut outgoing.task)
+                .await
+                .is_err()
+            {
+                outgoing.task.abort();
+                let _ = timeout(Duration::from_millis(200), outgoing.task).await;
+            }
             let _ = self.event_tx.send(Event::Json(json!({"event": "transfer.cancelled", "transfer_id": transfer_id, "phase": "outgoing"})));
         }
         let Some(lease) = self.lease else {
@@ -540,8 +562,7 @@ impl App {
             self.service_id.clone(),
         ))
         .map_err(|_| "could not prepare AirDrop discovery")?;
-        self.stop_discovery();
-        self.peers.clear();
+        self.stop_discovery().await;
         let generation = self.browse_generation;
         let tx = self.event_tx.clone();
         let scan = discovery::Scan {
@@ -566,7 +587,7 @@ impl App {
         )
     }
 
-    async fn wake_guard(&mut self) -> Option<Arc<zbus::Connection>> {
+    async fn wake_guard(&mut self) -> Option<Arc<wake::WakeRegistration>> {
         if let Some(existing) = self.wake.upgrade() {
             return Some(existing);
         }
@@ -613,14 +634,24 @@ impl App {
         let transfer_id_for_task = transfer_id.clone();
         let snapshot_cancelled = Arc::new(AtomicBool::new(false));
         let cancellation_for_task = Arc::clone(&snapshot_cancelled);
+        let (cancel_tx, mut cancel_rx) = watch::channel(false);
         let task = tokio::spawn(async move {
             let _wake = wake;
-            let selected_files = tokio::task::spawn_blocking(move || {
+            let _ = event_tx.send(Event::SenderStage {
+                transfer_id: transfer_id_for_task.clone(),
+                stage: "preparing_snapshots",
+            });
+            let mut snapshot_job = tokio::task::spawn_blocking(move || {
                 stage_selected_files_with_cancel(Some(&file_selection), &cancellation_for_task)
-            })
-            .await
-            .map_err(|_| "file snapshot worker failed".to_string())
-            .and_then(|result| result);
+            });
+            let selected_files = tokio::select! {
+                res = &mut snapshot_job => res
+                    .map_err(|_| "file snapshot worker failed".to_string())
+                    .and_then(|result| result),
+                _ = cancel_rx.wait_for(|cancelled| *cancelled) => {
+                    return;
+                }
+            };
             let _selected_files = match selected_files {
                 Ok(selected_files) => selected_files,
                 Err(reason) => {
@@ -638,21 +669,46 @@ impl App {
             let config = owly_airdrop::proto::sender::Config::new(sender_name, sender_id);
             let result = match Sender::new(config) {
                 Ok(sender) => {
-                    let payload = Payload::Files(_selected_files.paths.clone());
-                    let send = async {
-                        // Discovery results may outlive the browse window. Refresh /Discover
-                        // before sending an offer and give the BLE wake time to reach the phone.
-                        discovery::reconfirm(&sender, receiver_addr, &peer.name).await?;
-                        sender
-                            .send(receiver_addr, &payload, peer.flags, Some(progress_tx))
-                            .await
+                    if _wake.is_some() {
+                        let _ = event_tx.send(Event::SenderStage {
+                            transfer_id: transfer_id_for_task.clone(),
+                            stage: "waking_recipient",
+                        });
+                    }
+                    let _ = event_tx.send(Event::SenderStage {
+                        transfer_id: transfer_id_for_task.clone(),
+                        stage: "reconfirming_receiver",
+                    });
+                    let reconfirm = discovery::reconfirm(&sender, receiver_addr, &peer.name);
+                    tokio::pin!(reconfirm);
+                    let reconfirmed = tokio::select! {
+                        res = &mut reconfirm => res,
+                        _ = cancel_rx.wait_for(|cancelled| *cancelled) => {
+                            return;
+                        }
                     };
+                    if let Err(error) = reconfirmed {
+                        let _ = event_tx.send(Event::SenderDone {
+                            transfer_id: transfer_id_for_task.clone(),
+                            result: Err(error.to_string()),
+                        });
+                        return;
+                    }
+                    let _ = event_tx.send(Event::SenderStage {
+                        transfer_id: transfer_id_for_task.clone(),
+                        stage: "waiting_for_approval",
+                    });
+                    let payload = Payload::Files(_selected_files.paths.clone());
+                    let send = sender.send(receiver_addr, &payload, peer.flags, Some(progress_tx));
                     tokio::pin!(send);
                     loop {
                         tokio::select! {
                             result = &mut send => {
                                 let result = result.map_err(|error| error.to_string());
                                 let _ = event_tx.send(Event::SenderDone { transfer_id: transfer_id_for_task.clone(), result });
+                                return;
+                            }
+                            _ = cancel_rx.wait_for(|cancelled| *cancelled) => {
                                 return;
                             }
                             event = progress_rx.recv() => if let Some(event) = event {
@@ -673,6 +729,7 @@ impl App {
             OutgoingTask {
                 task,
                 snapshot_cancelled,
+                cancel_tx,
             },
         );
         Ok(
@@ -680,10 +737,11 @@ impl App {
         )
     }
 
-    fn stop_discovery(&mut self) {
+    async fn stop_discovery(&mut self) {
         self.browse_generation = self.browse_generation.wrapping_add(1);
         if let Some(task) = self.browse_task.take() {
             task.abort(); // Dropping browse withdraws the query socket.
+            let _ = timeout(Duration::from_millis(200), task).await;
         }
     }
 
@@ -714,6 +772,8 @@ impl App {
                 };
                 let message = json!({"event":"device.found", "peer_id":key, "name":peer.name,
                     "capabilities":{"airdrop":true, "supports_dvzip":peer.flags & SUPPORTS_DVZIP != 0}});
+                self.peer_generations
+                    .insert(key.clone(), self.browse_generation);
                 self.peers.insert(key, peer);
                 Some(message)
             }
@@ -743,6 +803,7 @@ impl App {
                 }
                 let id = id.clone();
                 self.peers.remove(&id);
+                self.peer_generations.remove(&id);
                 Some(json!({"event":"device.lost","peer_id":id}))
             }
             Event::Scan { update, .. } => {
@@ -753,11 +814,33 @@ impl App {
             }
             Event::DiscoveryFinished { .. } => {
                 self.browse_task.take();
+                let current_generation = self.browse_generation;
+                let stale_ids: Vec<String> = self
+                    .peers
+                    .keys()
+                    .filter(|id| {
+                        self.peer_generations.get(*id).copied() != Some(current_generation)
+                    })
+                    .cloned()
+                    .collect();
+                for id in stale_ids {
+                    self.peers.remove(&id);
+                    self.peer_generations.remove(&id);
+                    let _ = self
+                        .event_tx
+                        .send(Event::Json(json!({"event": "device.lost", "peer_id": id})));
+                }
                 Some(json!({"event":"discovery.finished","receivers":self.peers.len()}))
             }
             Event::SessionEnded { .. } => None, // handled asynchronously in the event loop
             Event::Receiver { generation, .. } if generation != self.receiver_generation => None,
             Event::Receiver { event, .. } => self.handle_receiver_event(*event),
+            Event::SenderStage { transfer_id, stage } => {
+                if !self.outgoing.contains_key(&transfer_id) {
+                    return None;
+                }
+                Some(json!({"event": "transfer.stage", "transfer_id": transfer_id, "stage": stage}))
+            }
             Event::SenderProgress { transfer_id, event } => match event {
                 _ if !self.outgoing.contains_key(&transfer_id) => None,
                 SendEvent::Accepted => {
@@ -1268,8 +1351,8 @@ mod tests {
         assert!(!is_stale_lease_name(None));
     }
 
-    #[test]
-    fn confirmed_routes_share_an_opaque_key_and_expire_independently() {
+    #[tokio::test]
+    async fn confirmed_routes_share_an_opaque_key_and_expire_independently() {
         use discovery::{Peer, Update};
         let (tx, _) = mpsc::unbounded_channel();
         let mut app = App::new(tx);
@@ -1308,9 +1391,117 @@ mod tests {
             "device.lost"
         );
         assert!(app.peers.is_empty());
-        app.stop_discovery();
+        app.stop_discovery().await;
         assert!(app.handle_background_event(found(0, true)).is_none());
         assert!(app.peers.is_empty());
+    }
+
+    #[tokio::test]
+    async fn cancel_awaits_task_cleanup_and_ignores_stale_events() {
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut app = App::new(tx);
+        let cleaned = Arc::new(AtomicBool::new(false));
+        let cleaned_for_task = Arc::clone(&cleaned);
+        let (cancel_tx, mut cancel_rx) = watch::channel(false);
+        let snapshot_cancelled = Arc::new(AtomicBool::new(false));
+        let task = tokio::spawn(async move {
+            let _ = cancel_rx.wait_for(|cancelled| *cancelled).await;
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            cleaned_for_task.store(true, Ordering::Release);
+        });
+        app.outgoing.insert(
+            "t-cancel".to_string(),
+            OutgoingTask {
+                task,
+                snapshot_cancelled: Arc::clone(&snapshot_cancelled),
+                cancel_tx,
+            },
+        );
+
+        let stage_before = app.handle_background_event(Event::SenderStage {
+            transfer_id: "t-cancel".to_string(),
+            stage: "reconfirming_receiver",
+        });
+        assert_eq!(stage_before.unwrap()["event"], "transfer.stage");
+
+        let response = app
+            .command(json!({"command": "cancel", "transfer_id": "t-cancel"}))
+            .await;
+        assert_eq!(response["event"], "transfer.cancelled");
+        assert!(snapshot_cancelled.load(Ordering::Acquire));
+        assert!(cleaned.load(Ordering::Acquire));
+
+        assert!(
+            app.handle_background_event(Event::SenderStage {
+                transfer_id: "t-cancel".to_string(),
+                stage: "waiting_for_approval",
+            })
+            .is_none()
+        );
+        assert!(
+            app.handle_background_event(Event::SenderProgress {
+                transfer_id: "t-cancel".to_string(),
+                event: SendEvent::Accepted,
+            })
+            .is_none()
+        );
+        assert!(
+            app.handle_background_event(Event::SenderDone {
+                transfer_id: "t-cancel".to_string(),
+                result: Ok(owly_airdrop::proto::sender::Outcome::Delivered),
+            })
+            .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn discovery_finish_prunes_unconfirmed_peers_while_keeping_confirmed_ones() {
+        use discovery::{Peer, Update};
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let mut app = App::new(tx);
+        let addr_a = SocketAddrV6::new("fe80::10".parse().unwrap(), 8770, 0, 3);
+        let addr_b = SocketAddrV6::new("fe80::11".parse().unwrap(), 8770, 0, 3);
+        let found = |generation, addr, name: &str| Event::Scan {
+            generation,
+            update: Update::Listed(Peer {
+                address: addr,
+                name: name.into(),
+                flags: RECEIVER_FLAGS | SUPPORTS_DVZIP,
+                mdns: true,
+                awdl: false,
+            }),
+        };
+
+        let a = app
+            .handle_background_event(found(0, addr_a, "Phone A"))
+            .unwrap();
+        let b = app
+            .handle_background_event(found(0, addr_b, "Phone B"))
+            .unwrap();
+        let peer_a = a["peer_id"].as_str().unwrap().to_string();
+        let peer_b = b["peer_id"].as_str().unwrap().to_string();
+        assert_eq!(app.peers.len(), 2);
+
+        app.stop_discovery().await;
+        let a_again = app
+            .handle_background_event(found(1, addr_a, "Phone A"))
+            .unwrap();
+        assert_eq!(a_again["peer_id"], peer_a);
+
+        let finished = app
+            .handle_background_event(Event::DiscoveryFinished { generation: 1 })
+            .unwrap();
+        assert_eq!(finished["event"], "discovery.finished");
+        assert_eq!(finished["receivers"], 1);
+        assert!(app.peers.contains_key(&peer_a));
+        assert!(!app.peers.contains_key(&peer_b));
+
+        let lost_event = match rx.try_recv().unwrap() {
+            Event::Json(val) => val,
+            other => panic!("expected Event::Json(device.lost), got {other:?}"),
+        };
+        assert_eq!(lost_event["event"], "device.lost");
+        assert_eq!(lost_event["peer_id"], peer_b);
     }
 
     #[tokio::test]

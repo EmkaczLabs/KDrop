@@ -1074,10 +1074,6 @@ void OwlyController::handleMessage(const QJsonObject &message)
             Q_EMIT devicesChanged();
         }
     } else if (event == QStringLiteral("discovery.started")) {
-        if (!m_devices.isEmpty()) {
-            m_devices.clear();
-            Q_EMIT devicesChanged();
-        }
         setDiscovering(true);
         if (!m_mockMode) {
             recordSessionEvent(message.value(QStringLiteral("ble_active")).toBool()
@@ -1167,9 +1163,14 @@ void OwlyController::handleMessage(const QJsonObject &message)
                         QStringLiteral("sending"));
         if (!requestId.isEmpty())
             Q_EMIT sendRequestStarted(requestId, id);
+    } else if (event == QStringLiteral("transfer.stage")) {
+        const QString id = valueString(message.value(QStringLiteral("transfer_id")));
+        const QString stage = message.value(QStringLiteral("stage")).toString();
+        updateTransfer(id, {{QStringLiteral("stage"), stage}});
     } else if (event == QStringLiteral("transfer.accepted")) {
         const QString id = valueString(message.value(QStringLiteral("transfer_id")));
-        updateTransfer(id, {{QStringLiteral("state"), QStringLiteral("transferring")} });
+        updateTransfer(id, {{QStringLiteral("state"), QStringLiteral("transferring")},
+                            {QStringLiteral("stage"), QStringLiteral("uploading")}});
         updateHistoryForTransfer(id, {{QStringLiteral("status"), QStringLiteral("transferring")} });
     } else if (event == QStringLiteral("transfer.progress")) {
         updateTransfer(valueString(message.value(QStringLiteral("transfer_id"))),
@@ -1220,11 +1221,13 @@ void OwlyController::handleMessage(const QJsonObject &message)
         Q_EMIT transferCompleted(id, paths, urls);
     } else if (event == QStringLiteral("transfer.declined_or_timed_out")) {
         const QString id = valueString(message.value(QStringLiteral("transfer_id")));
-        updateTransfer(id, {{QStringLiteral("state"), QStringLiteral("declinedOrTimedOut")} });
+        updateTransfer(id, {{QStringLiteral("state"), QStringLiteral("declinedOrTimedOut")},
+                            {QStringLiteral("stage"), QString{}}});
         updateHistoryForTransfer(id, {{QStringLiteral("status"), QStringLiteral("declinedOrTimedOut")} });
     } else if (event == QStringLiteral("transfer.cancelled")) {
         const QString id = valueString(message.value(QStringLiteral("transfer_id")));
-        updateTransfer(id, {{QStringLiteral("state"), QStringLiteral("cancelled")} });
+        updateTransfer(id, {{QStringLiteral("state"), QStringLiteral("cancelled")},
+                            {QStringLiteral("stage"), QString{}}});
         updateHistoryForTransfer(id, {{QStringLiteral("status"), QStringLiteral("cancelled")} });
     } else if (event == QStringLiteral("transfer.failed") || event == QStringLiteral("error")) {
         if (message.contains(QStringLiteral("radio_owned"))) {
@@ -1577,6 +1580,8 @@ void OwlyController::cancelTransfer(const QString &transferId)
                        {QStringLiteral("simulated"), true}});
         return;
     }
+    if (activeTransferStatus(transferState(transferId)))
+        updateTransfer(transferId, {{QStringLiteral("stage"), QStringLiteral("cancelling")}});
     enqueueCommand({{QStringLiteral("command"), QStringLiteral("cancel")},
                     {QStringLiteral("transfer_id"), transferId}});
 }

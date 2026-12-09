@@ -18,6 +18,7 @@ ColumnLayout {
 
     readonly property string direction: String(item.direction || "outgoing")
     readonly property string stateValue: String(isHistory ? (item.status || "") : (item.state || ""))
+    readonly property string stageValue: String(item.stage || "")
     readonly property string peerName: String(isHistory ? (item.device || qsTr("Device")) : (direction === "incoming" ? (item.sender || qsTr("Sender")) : (item.peer_name || qsTr("Device"))))
     readonly property var files: item.files || []
     readonly property var paths: item.paths || []
@@ -26,7 +27,7 @@ ColumnLayout {
     readonly property bool progressAvailable: Boolean(item.progressAvailable)
     readonly property real sentBytes: Number(item.sent || 0)
     readonly property real totalBytes: Number(item.total || 0)
-    readonly property bool showProgressBar: !isHistory && (stateValue === "accepted" || stateValue === "transferring" || (stateValue === "sending" && progressAvailable))
+    readonly property bool showProgressBar: !isHistory && (stateValue === "accepted" || stateValue === "transferring")
     readonly property bool canOpenFiles: isHistory && isIncoming && stateValue === "completed" && !Boolean(item.simulated) && paths.length > 0
 
     function formatSize(val) {
@@ -37,8 +38,21 @@ ColumnLayout {
         switch (stateValue) {
         case "waiting": return qsTr("Waiting for confirmation")
         case "accepted": return qsTr("Accepted")
-        case "sending": return qsTr("Sending")
-        case "transferring": return isIncoming ? qsTr("Receiving") : qsTr("Transferring")
+        case "sending":
+            switch (stageValue) {
+            case "preparing_snapshots": return qsTr("Preparing files…")
+            case "waking_recipient": return qsTr("Waking nearby device…")
+            case "reconfirming_receiver": return qsTr("Confirming recipient…")
+            case "connecting": return qsTr("Connecting…")
+            case "asking":
+            case "waiting_for_approval": return qsTr("Waiting for approval…")
+            case "cancelling": return qsTr("Cancelling…")
+            case "cleaning_up": return qsTr("Cleaning up…")
+            default: return qsTr("Sending")
+            }
+        case "transferring":
+            if (stageValue === "cancelling") return qsTr("Cancelling…")
+            return isIncoming ? qsTr("Receiving") : qsTr("Transferring")
         case "completed": return qsTr("Completed")
         case "declined": return qsTr("Declined")
         case "declinedOrTimedOut": return qsTr("Declined or timed out")
@@ -107,6 +121,7 @@ ColumnLayout {
 
         QQC2.Button {
             visible: !root.isHistory && (root.stateValue === "sending" || root.stateValue === "transferring")
+            enabled: root.stageValue !== "cancelling" && root.stageValue !== "cleaning_up"
             text: qsTr("Cancel")
             icon.name: "process-stop"
             onClicked: root.airDrop.cancelTransfer(String(root.item.transfer_id || ""))

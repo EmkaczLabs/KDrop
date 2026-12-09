@@ -77,38 +77,6 @@ msgctxt "AirDropPage|"
 msgid "View all"
 msgstr "Pokaż wszystkie"
 
-#: ../src/backend.cpp:25
-msgctxt "Backend|"
-msgid "Could not start Owly. Install Owly and make sure it is available on PATH."
-msgstr "Nie można uruchomić Owly. Zainstaluj Owly i upewnij się, że jest dostępny w PATH."
-
-#: ../src/backend.cpp:34
-msgctxt "Backend|"
-msgid "Owly diagnostics timed out. You can try again."
-msgstr "Przekroczono limit czasu diagnostyki Owly. Możesz spróbować ponownie."
-
-#: ../src/backend.cpp:40
-msgctxt "Backend|"
-msgid "Owly diagnostics did not exit normally."
-msgstr "Diagnostyka Owly zakończyła się nieprawidłowo."
-
-#: ../src/backend.cpp:51
-#, qt-format
-msgctxt "Backend|"
-msgid "Owly returned invalid diagnostic data (exit code %1)."
-msgstr "Owly zwrócił nieprawidłowe dane diagnostyczne (kod wyjścia %1)."
-
-#: ../src/backend.cpp:61
-#, qt-format
-msgctxt "Backend|"
-msgid "Owly returned a diagnostic report but indicates the adapter is not ready (exit code %1)."
-msgstr "Owly zwrócił raport diagnostyczny, ale karta nie jest gotowa (kod wyjścia %1)."
-
-#: ../src/backend.cpp:103
-msgctxt "Backend|"
-msgid "Mock data only; no radio was inspected or changed."
-msgstr "Tylko dane testowe; nie sprawdzono ani nie zmieniono radia."
-
 #: ../qml/components/DeviceList.qml:27
 msgctxt "DeviceList|"
 msgid "Nearby devices"
@@ -785,115 +753,115 @@ msgctxt "OwlyController|"
 msgid "AirDrop session stopped."
 msgstr "Sesja AirDrop zatrzymana."
 
-#: ../src/backend/owlycontroller.cpp:1084
+#: ../src/backend/owlycontroller.cpp:1080
 msgctxt "OwlyController|"
 msgid "Discovery started with Bluetooth wake."
 msgstr "Rozpoczęto wyszukiwanie z wybudzaniem Bluetooth."
 
-#: ../src/backend/owlycontroller.cpp:1085
+#: ../src/backend/owlycontroller.cpp:1081
 msgctxt "OwlyController|"
 msgid "Discovery started without Bluetooth wake. Check that Bluetooth is on."
 msgstr "Rozpoczęto wyszukiwanie bez wybudzania Bluetooth. Sprawdź, czy Bluetooth jest włączony."
 
-#: ../src/backend/owlycontroller.cpp:1089
+#: ../src/backend/owlycontroller.cpp:1085
 msgctxt "OwlyController|"
 msgid "mDNS browsing is unavailable."
 msgstr "Przeglądanie mDNS jest niedostępne."
 
-#: ../src/backend/owlycontroller.cpp:1089
+#: ../src/backend/owlycontroller.cpp:1085
 msgctxt "OwlyController|"
 msgid "Owly’s list of AWDL peers is unavailable."
 msgstr "Lista węzłów AWDL usługi Owly jest niedostępna."
 
-#: ../src/backend/owlycontroller.cpp:1091
+#: ../src/backend/owlycontroller.cpp:1087
 #, qt-format
 msgctxt "OwlyController|"
 msgid "Search ended with %1 confirmed receivers."
 msgstr "Wyszukiwanie zakończone: potwierdzono %1 odbiorców."
 
-#: ../src/backend/owlycontroller.cpp:1260
+#: ../src/backend/owlycontroller.cpp:1263
 msgctxt "OwlyController|"
 msgid "Backend error: command failed."
 msgstr "Błąd backendu: polecenie nie powiodło się."
 
-#: ../src/backend/owlycontroller.cpp:1260
+#: ../src/backend/owlycontroller.cpp:1263
 msgctxt "OwlyController|"
 msgid "Transfer failed."
 msgstr "Transfer nie powiódł się."
 
-#: ../src/backend/owlycontroller.cpp:1372
+#: ../src/backend/owlycontroller.cpp:1375
 msgctxt "OwlyController|"
 msgid "Start the simulated AirDrop session before discovering devices."
 msgstr "Uruchom symulowaną sesję AirDrop przed wyszukiwaniem urządzeń."
 
-#: ../src/backend/owlycontroller.cpp:1443
+#: ../src/backend/owlycontroller.cpp:1446
 msgctxt "OwlyController|"
 msgid "Start the simulated AirDrop session before sending files."
 msgstr "Uruchom symulowaną sesję AirDrop przed wysyłaniem plików."
 
-#: ../src/backend/owlycontroller.cpp:1474
+#: ../src/backend/owlycontroller.cpp:1477
 msgctxt "OwlyController|"
 msgid "The simulated device rejected this transfer."
 msgstr "Symulowane urządzenie odrzuciło ten transfer."
 
-#: ../src/backend/owlycontroller.cpp:1619
+#: ../src/backend/owlycontroller.cpp:1624
 msgctxt "OwlyController|"
 msgid "yes"
 msgstr "tak"
 
-#: ../src/backend/owlycontroller.cpp:1619
+#: ../src/backend/owlycontroller.cpp:1624
 msgctxt "OwlyController|"
 msgid "no"
 msgstr "nie"
 
-#: ../src/backend/owlycontroller.cpp:1622
+#: ../src/backend/owlycontroller.cpp:1627
 msgctxt "OwlyController|"
 msgid "Simulated session"
 msgstr "Sesja symulowana"
 
-#: ../src/backend/owlycontroller.cpp:1623
+#: ../src/backend/owlycontroller.cpp:1628
 #, qt-format
 msgctxt "OwlyController|"
 msgid "Backend version: %1"
 msgstr "Wersja backendu: %1"
 
-#: ../src/backend/owlycontroller.cpp:1623
-#: ../src/backend/owlycontroller.cpp:1624
+#: ../src/backend/owlycontroller.cpp:1628
+#: ../src/backend/owlycontroller.cpp:1629
 msgctxt "OwlyController|"
 msgid "unknown"
 msgstr "nieznany"
 
-#: ../src/backend/owlycontroller.cpp:1624
+#: ../src/backend/owlycontroller.cpp:1629
 #, qt-format
 msgctxt "OwlyController|"
 msgid "Owly library version: %1"
 msgstr "Wersja biblioteki Owly: %1"
 
-#: ../src/backend/owlycontroller.cpp:1625
+#: ../src/backend/owlycontroller.cpp:1630
 #, qt-format
 msgctxt "OwlyController|"
 msgid "Backend connected: %1"
 msgstr "Połączono z backendem: %1"
 
-#: ../src/backend/owlycontroller.cpp:1626
+#: ../src/backend/owlycontroller.cpp:1631
 #, qt-format
 msgctxt "OwlyController|"
 msgid "Radio lease held: %1"
 msgstr "Dzierżawa radia aktywna: %1"
 
-#: ../src/backend/owlycontroller.cpp:1627
+#: ../src/backend/owlycontroller.cpp:1632
 #, qt-format
 msgctxt "OwlyController|"
 msgid "Receiver listening: %1"
 msgstr "Odbiornik nasłuchuje: %1"
 
-#: ../src/backend/owlycontroller.cpp:1628
+#: ../src/backend/owlycontroller.cpp:1633
 #, qt-format
 msgctxt "OwlyController|"
 msgid "mDNS registered: %1"
 msgstr "Zarejestrowano mDNS: %1"
 
-#: ../src/backend/owlycontroller.cpp:1629
+#: ../src/backend/owlycontroller.cpp:1634
 #, qt-format
 msgctxt "OwlyController|"
 msgid "Discovery running: %1"
@@ -990,7 +958,7 @@ msgctxt "QObject|"
 msgid "Mock device: %1"
 msgstr "Urządzenie testowe: %1"
 
-#: ../qml/windows/SendWindow.qml:26 ../qml/windows/SendWindow.qml:178
+#: ../qml/windows/SendWindow.qml:26 ../qml/windows/SendWindow.qml:180
 msgctxt "SendWindow|"
 msgid "Send with KDrop"
 msgstr "Wyślij przez KDrop"
@@ -1000,12 +968,17 @@ msgctxt "SendWindow|"
 msgid "Transfer failed."
 msgstr "Transfer nie powiódł się."
 
-#: ../qml/windows/SendWindow.qml:189
+#: ../qml/windows/SendWindow.qml:122
+msgctxt "SendWindow|"
+msgid "The recipient declined or did not answer in time."
+msgstr "Odbiorca odrzucił lub nie odpowiedział na czas."
+
+#: ../qml/windows/SendWindow.qml:191
 msgctxt "SendWindow|"
 msgid "Mock mode: simulated devices and transfers."
 msgstr "Tryb symulacji: symulowane urządzenia i transfery."
 
-#: ../qml/windows/SendWindow.qml:196
+#: ../qml/windows/SendWindow.qml:198
 #, qt-format
 msgctxt "SendWindow|"
 msgid "%n additional send request(s) queued."
@@ -1014,99 +987,119 @@ msgstr[0] "Dodano %n kolejne żądanie wysłania do kolejki."
 msgstr[1] "Dodano %n kolejne żądania wysłania do kolejki."
 msgstr[2] "Dodano %n kolejnych żądań wysłania do kolejki."
 
-#: ../qml/windows/SendWindow.qml:200 ../qml/windows/SendWindow.qml:467
+#: ../qml/windows/SendWindow.qml:202 ../qml/windows/SendWindow.qml:471
 msgctxt "SendWindow|"
 msgid "Open next"
 msgstr "Otwórz następne"
 
-#: ../qml/windows/SendWindow.qml:248
+#: ../qml/windows/SendWindow.qml:250
 msgctxt "SendWindow|"
 msgid "Starting AirDrop…"
 msgstr "Uruchamianie AirDrop…"
 
-#: ../qml/windows/SendWindow.qml:249
+#: ../qml/windows/SendWindow.qml:251
 msgctxt "SendWindow|"
 msgid "AirDrop is off"
 msgstr "AirDrop jest wyłączony"
 
-#: ../qml/windows/SendWindow.qml:257
+#: ../qml/windows/SendWindow.qml:259
 msgctxt "SendWindow|"
 msgid "Start AirDrop to discover nearby Apple devices."
 msgstr "Włącz AirDrop, aby wykryć pobliskie urządzenia Apple."
 
-#: ../qml/windows/SendWindow.qml:263
+#: ../qml/windows/SendWindow.qml:265
 msgctxt "SendWindow|"
 msgid "Starting…"
 msgstr "Uruchamianie…"
 
-#: ../qml/windows/SendWindow.qml:263
+#: ../qml/windows/SendWindow.qml:265
 msgctxt "SendWindow|"
 msgid "Start AirDrop"
 msgstr "Włącz AirDrop"
 
-#: ../qml/windows/SendWindow.qml:278
+#: ../qml/windows/SendWindow.qml:280
 #, qt-format
 msgctxt "SendWindow|"
 msgid "Exclusive mode (%1) will temporarily disconnect normal Wi-Fi while sharing."
 msgstr "Tryb wyłączny (%1) tymczasowo rozłączy zwykłe Wi-Fi podczas udostępniania."
 
-#: ../qml/windows/SendWindow.qml:278
+#: ../qml/windows/SendWindow.qml:280
 msgctxt "SendWindow|"
 msgid "exclusive"
 msgstr "wyłączny"
 
-#: ../qml/windows/SendWindow.qml:281
+#: ../qml/windows/SendWindow.qml:283
 msgctxt "SendWindow|"
 msgid "Continue"
 msgstr "Kontynuuj"
 
-#: ../qml/windows/SendWindow.qml:286 ../qml/windows/SendWindow.qml:421
+#: ../qml/windows/SendWindow.qml:288 ../qml/windows/SendWindow.qml:423
 msgctxt "SendWindow|"
 msgid "Cancel"
 msgstr "Anuluj"
 
-#: ../qml/windows/SendWindow.qml:317
+#: ../qml/windows/SendWindow.qml:319
 msgctxt "SendWindow|"
 msgid "Choose a recipient"
 msgstr "Wybierz odbiorcę"
 
-#: ../qml/windows/SendWindow.qml:320
+#: ../qml/windows/SendWindow.qml:322
 msgctxt "SendWindow|"
 msgid "Searching…"
 msgstr "Wyszukiwanie…"
 
-#: ../qml/windows/SendWindow.qml:320
+#: ../qml/windows/SendWindow.qml:322
 msgctxt "SendWindow|"
 msgid "Refresh"
 msgstr "Odśwież"
 
-#: ../qml/windows/SendWindow.qml:333
+#: ../qml/windows/SendWindow.qml:335
 msgctxt "SendWindow|"
 msgid "Apple device"
 msgstr "Urządzenie Apple"
 
-#: ../qml/windows/SendWindow.qml:361
+#: ../qml/windows/SendWindow.qml:363
 msgctxt "SendWindow|"
 msgid "Selected"
 msgstr "Wybrano"
 
-#: ../qml/windows/SendWindow.qml:362
+#: ../qml/windows/SendWindow.qml:364
 msgctxt "SendWindow|"
 msgid "Available via AirDrop"
 msgstr "Dostępne przez AirDrop"
 
-#: ../qml/windows/SendWindow.qml:411
+#: ../qml/windows/SendWindow.qml:379
+msgctxt "SendWindow|"
+msgid "Searching for devices…"
+msgstr "Wyszukiwanie urządzeń…"
+
+#: ../qml/windows/SendWindow.qml:379
+msgctxt "SendWindow|"
+msgid "No devices found"
+msgstr "Nie znaleziono urządzeń"
+
+#: ../qml/windows/SendWindow.qml:380
+msgctxt "SendWindow|"
+msgid "Set AirDrop to Everyone for 10 Minutes on the receiving Apple device."
+msgstr "Ustaw AirDrop na „Wszyscy przez 10 minut” na docelowym urządzeniu Apple."
+
+#: ../qml/windows/SendWindow.qml:383 ../qml/windows/SendWindow.qml:432
+msgctxt "SendWindow|"
+msgid "Try again"
+msgstr "Spróbuj ponownie"
+
+#: ../qml/windows/SendWindow.qml:413
 #, qt-format
 msgctxt "SendWindow|"
 msgid "Sent to %1"
 msgstr "Wysłano do %1"
 
-#: ../qml/windows/SendWindow.qml:411
+#: ../qml/windows/SendWindow.qml:413
 msgctxt "SendWindow|"
 msgid "recipient"
 msgstr "odbiorcy"
 
-#: ../qml/windows/SendWindow.qml:412
+#: ../qml/windows/SendWindow.qml:414
 #, qt-format
 msgctxt "SendWindow|"
 msgid "%n file(s) transferred."
@@ -1115,37 +1108,17 @@ msgstr[0] "Przesłano %n plik."
 msgstr[1] "Przesłano %n pliki."
 msgstr[2] "Przesłano %n plików."
 
-#: ../qml/windows/SendWindow.qml:377
-msgctxt "SendWindow|"
-msgid "Searching for devices…"
-msgstr "Wyszukiwanie urządzeń…"
-
-#: ../qml/windows/SendWindow.qml:377
-msgctxt "SendWindow|"
-msgid "No devices found"
-msgstr "Nie znaleziono urządzeń"
-
-#: ../qml/windows/SendWindow.qml:378
-msgctxt "SendWindow|"
-msgid "Set AirDrop to Everyone for 10 Minutes on the receiving Apple device."
-msgstr "Ustaw AirDrop na „Wszyscy przez 10 minut” na docelowym urządzeniu Apple."
-
-#: ../qml/windows/SendWindow.qml:381 ../qml/windows/SendWindow.qml:430
-msgctxt "SendWindow|"
-msgid "Try again"
-msgstr "Spróbuj ponownie"
-
-#: ../qml/windows/SendWindow.qml:444
+#: ../qml/windows/SendWindow.qml:448
 msgctxt "SendWindow|"
 msgid "Send"
 msgstr "Wyślij"
 
-#: ../qml/windows/SendWindow.qml:457
+#: ../qml/windows/SendWindow.qml:461
 msgctxt "SendWindow|"
 msgid "Could not start transfer."
 msgstr "Nie można rozpocząć transferu."
 
-#: ../qml/windows/SendWindow.qml:467
+#: ../qml/windows/SendWindow.qml:471
 msgctxt "SendWindow|"
 msgid "Done"
 msgstr "Gotowe"
@@ -1303,77 +1276,112 @@ msgstr[0] "… i jeszcze %n plik"
 msgstr[1] "… i jeszcze %n pliki"
 msgstr[2] "… i jeszcze %n plików"
 
-#: ../qml/components/TransferCard.qml:21
+#: ../qml/components/TransferCard.qml:22
 msgctxt "TransferCard|"
 msgid "Device"
 msgstr "Urządzenie"
 
-#: ../qml/components/TransferCard.qml:21
+#: ../qml/components/TransferCard.qml:22
 msgctxt "TransferCard|"
 msgid "Sender"
 msgstr "Nadawca"
 
-#: ../qml/components/TransferCard.qml:38
+#: ../qml/components/TransferCard.qml:39
 msgctxt "TransferCard|"
 msgid "Waiting for confirmation"
 msgstr "Oczekiwanie na potwierdzenie"
 
-#: ../qml/components/TransferCard.qml:39
+#: ../qml/components/TransferCard.qml:40
 msgctxt "TransferCard|"
 msgid "Accepted"
 msgstr "Zaakceptowano"
 
-#: ../qml/components/TransferCard.qml:40
+#: ../qml/components/TransferCard.qml:43
+msgctxt "TransferCard|"
+msgid "Preparing files…"
+msgstr "Przygotowywanie plików…"
+
+#: ../qml/components/TransferCard.qml:44
+msgctxt "TransferCard|"
+msgid "Waking nearby device…"
+msgstr "Wybudzanie pobliskiego urządzenia…"
+
+#: ../qml/components/TransferCard.qml:45
+msgctxt "TransferCard|"
+msgid "Confirming recipient…"
+msgstr "Potwierdzanie odbiorcy…"
+
+#: ../qml/components/TransferCard.qml:46
+msgctxt "TransferCard|"
+msgid "Connecting…"
+msgstr "Łączenie…"
+
+#: ../qml/components/TransferCard.qml:48
+msgctxt "TransferCard|"
+msgid "Waiting for approval…"
+msgstr "Oczekiwanie na akceptację…"
+
+#: ../qml/components/TransferCard.qml:49 ../qml/components/TransferCard.qml:54
+msgctxt "TransferCard|"
+msgid "Cancelling…"
+msgstr "Anulowanie…"
+
+#: ../qml/components/TransferCard.qml:50
+msgctxt "TransferCard|"
+msgid "Cleaning up…"
+msgstr "Czyszczenie…"
+
+#: ../qml/components/TransferCard.qml:51
 msgctxt "TransferCard|"
 msgid "Sending"
 msgstr "Wysyłanie"
 
-#: ../qml/components/TransferCard.qml:41
+#: ../qml/components/TransferCard.qml:55
 msgctxt "TransferCard|"
 msgid "Receiving"
 msgstr "Odbieranie"
 
-#: ../qml/components/TransferCard.qml:41
+#: ../qml/components/TransferCard.qml:55
 msgctxt "TransferCard|"
 msgid "Transferring"
 msgstr "Przesyłanie"
 
-#: ../qml/components/TransferCard.qml:42
+#: ../qml/components/TransferCard.qml:56
 msgctxt "TransferCard|"
 msgid "Completed"
 msgstr "Zakończono"
 
-#: ../qml/components/TransferCard.qml:43
+#: ../qml/components/TransferCard.qml:57
 msgctxt "TransferCard|"
 msgid "Declined"
 msgstr "Odrzucono"
 
-#: ../qml/components/TransferCard.qml:44
+#: ../qml/components/TransferCard.qml:58
 msgctxt "TransferCard|"
 msgid "Declined or timed out"
 msgstr "Odrzucono lub przekroczono czas"
 
-#: ../qml/components/TransferCard.qml:45
+#: ../qml/components/TransferCard.qml:59
 msgctxt "TransferCard|"
 msgid "Withdrawn"
 msgstr "Wycofano"
 
-#: ../qml/components/TransferCard.qml:46
+#: ../qml/components/TransferCard.qml:60
 msgctxt "TransferCard|"
 msgid "Cancelled"
 msgstr "Anulowano"
 
-#: ../qml/components/TransferCard.qml:47
+#: ../qml/components/TransferCard.qml:61
 msgctxt "TransferCard|"
 msgid "Interrupted"
 msgstr "Przerwano"
 
-#: ../qml/components/TransferCard.qml:48
+#: ../qml/components/TransferCard.qml:62
 msgctxt "TransferCard|"
 msgid "Failed"
 msgstr "Niepowodzenie"
 
-#: ../qml/components/TransferCard.qml:65
+#: ../qml/components/TransferCard.qml:79
 #, qt-format
 msgctxt "TransferCard|"
 msgid "%1 (+ %n more)"
@@ -1382,57 +1390,57 @@ msgstr[0] "%1 (+ %n więcej)"
 msgstr[1] "%1 (+ %n więcej)"
 msgstr[2] "%1 (+ %n więcej)"
 
-#: ../qml/components/TransferCard.qml:87
+#: ../qml/components/TransferCard.qml:101
 #, qt-format
 msgctxt "TransferCard|"
 msgid "From %1"
 msgstr "Od %1"
 
-#: ../qml/components/TransferCard.qml:88
+#: ../qml/components/TransferCard.qml:102
 #, qt-format
 msgctxt "TransferCard|"
 msgid "To %1"
 msgstr "Do %1"
 
-#: ../qml/components/TransferCard.qml:102
+#: ../qml/components/TransferCard.qml:116
 #, qt-format
 msgctxt "TransferCard|"
 msgid "%1 · %2"
 msgstr "%1 · %2"
 
-#: ../qml/components/TransferCard.qml:110
+#: ../qml/components/TransferCard.qml:125
 msgctxt "TransferCard|"
 msgid "Cancel"
 msgstr "Anuluj"
 
-#: ../qml/components/TransferCard.qml:118
-#: ../qml/components/TransferCard.qml:120
+#: ../qml/components/TransferCard.qml:133
+#: ../qml/components/TransferCard.qml:135
 msgctxt "TransferCard|"
 msgid "Remove history entry"
 msgstr "Usuń wpis z historii"
 
-#: ../qml/components/TransferCard.qml:139
+#: ../qml/components/TransferCard.qml:154
 #, qt-format
 msgctxt "TransferCard|"
 msgid "%1 of %2 sent"
 msgstr "Wysłano %1 z %2"
 
-#: ../qml/components/TransferCard.qml:166
+#: ../qml/components/TransferCard.qml:181
 msgctxt "TransferCard|"
 msgid "Open first file"
 msgstr "Otwórz pierwszy plik"
 
-#: ../qml/components/TransferCard.qml:166
+#: ../qml/components/TransferCard.qml:181
 msgctxt "TransferCard|"
 msgid "Open file"
 msgstr "Otwórz plik"
 
-#: ../qml/components/TransferCard.qml:173
+#: ../qml/components/TransferCard.qml:188
 msgctxt "TransferCard|"
 msgid "Show in Dolphin"
 msgstr "Pokaż w Dolphinie"
 
-#: ../qml/components/TransferCard.qml:179
+#: ../qml/components/TransferCard.qml:194
 msgctxt "TransferCard|"
 msgid "Open folder"
 msgstr "Otwórz folder"
