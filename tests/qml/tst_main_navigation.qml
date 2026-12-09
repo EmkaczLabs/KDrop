@@ -38,7 +38,10 @@ TestCase {
         property string sessionDiagnostics: "test diagnostics"
         property int startRadioCalls: 0
         property int stopRadioCalls: 0
+        property int nextReqCounter: 0
         property var lastSent: null
+        signal sendRequestStarted(string requestId, string transferId)
+        signal sendRequestFailed(string requestId, string message)
         function probe() {}
         function setDestination(path) {}
         function setVisibilityDurationSeconds(seconds) {}
@@ -51,7 +54,11 @@ TestCase {
         function confirmRadioStart() {}
         function stopRadio() { stopRadioCalls += 1 }
         function discover(seconds) {}
-        function sendFiles(peer, files) { lastSent = { peer: peer, files: files } }
+        function sendFiles(peer, files) {
+            lastSent = { peer: peer, files: files }
+            nextReqCounter += 1
+            return "req-" + nextReqCounter
+        }
         function acceptTransfer(id) {}
         function declineTransfer(id) {}
         function cancelTransfer(id) {}
@@ -142,12 +149,109 @@ TestCase {
         controller.startRadioCalls = 0
         controller.stopRadioCalls = 0
         controller.radioActive = true
+        controller.backendReady = true
         window.pendingFilePaths = ["/tmp/sample.png"]
         const sendWin = window.openSendWindow()
         verify(sendWin !== null)
         verify(sendWin.visible)
+        compare(sendWin.requestPhase, "selecting")
         compare(controller.startRadioCalls, 0)
         sendWin.close()
         compare(controller.stopRadioCalls, 0)
+    }
+
+    function test_sendWindowNewRequestIgnoresPreviousCompletedCancelledFailedAndUnrelatedTransfers() {
+        controller.radioActive = true
+        controller.backendReady = true
+        controller.devices = [{ peer_id: "peer-1", name: "Phone A" }, { peer_id: "peer-2", name: "Phone B" }]
+        controller.transfers = [
+            { transfer_id: "old-done", direction: "outgoing", state: "completed", peer_name: "Phone A", files: ["old.jpg"] },
+            { transfer_id: "old-cancel", direction: "outgoing", state: "cancelled", peer_name: "Phone A", files: ["cancel.jpg"] },
+            { transfer_id: "old-fail", direction: "outgoing", state: "failed", peer_name: "Phone A", files: ["fail.jpg"], error: "Rejected" },
+            { transfer_id: "unrelated-active", direction: "outgoing", state: "sending", peer_name: "Phone B", files: ["bg.pdf"] }
+        ]
+
+        window.pendingFilePaths = ["/tmp/new-photo.png"]
+        const sendWin = window.openSendWindow()
+        verify(sendWin.visible)
+        compare(sendWin.requestPhase, "selecting")
+        verify(!sendWin.isRequestCompleted)
+        verify(!sendWin.isRequestSending)
+        compare(sendWin.chosenPeerId, "")
+        verify(!sendWin.canSend)
+
+        // Select recipient and verify correlation with assigned backend transfer ID
+        sendWin.chosenPeerId = "peer-1"
+        sendWin.chosenPeerName = "Phone A"
+        verify(sendWin.canSend)
+
+        const reqId = controller.sendFiles("peer-1", sendWin.requestFiles)
+        sendWin.backendRequestId = reqId
+        sendWin.requestPhase = "sending"
+        controller.transfers = controller.transfers.concat([
+            { transfer_id: "tx-correlated", request_id: reqId, direction: "outgoing", state: "sending", peer_name: "Phone A", files: ["new-photo.png"] }
+        ])
+        controller.sendRequestStarted(reqId, "tx-correlated")
+        compare(sendWin.boundTransferId, "tx-correlated")
+        compare(sendWin.requestPhase, "sending")
+
+        // Unrelated transfer completion must not complete this request
+        controller.transfers = [
+            { transfer_id: "unrelated-active", direction: "outgoing", state: "completed", peer_name: "Phone B", files: ["bg.pdf"] },
+            { transfer_id: "tx-correlated", request_id: reqId, direction: "outgoing", state: "sending", peer_name: "Phone A", files: ["new-photo.png"] }
+        ]
+        compare(sendWin.requestPhase, "sending")
+
+        // Queued second Dolphin request while sending must not hijack active request
+        window.pendingFilePaths = ["/tmp/second.png"]
+        window.openSendWindow()
+        compare(window.queuedSendBatches.length, 1)
+        compare(sendWin.requestFiles[0], "/tmp/new-photo.png")
+
+        // Correlated transfer completes
+        controller.transfers = [
+            { transfer_id: "tx-correlated", request_id: reqId, direction: "outgoing", state: "completed", peer_name: "Phone A", files: ["new-photo.png"] }
+        ]
+        compare(sendWin.requestPhase, "completed")
+        verify(sendWin.isRequestCompleted)
+
+        // Next request starts fresh in recipient selection
+        window.pendingFilePaths = ["/tmp/third.png"]
+        window.openSendWindow()
+        compare(sendWin.requestPhase, "selecting")
+        compare(sendWin.chosenPeerId, "")
+        compare(sendWin.boundTransferId, "")
+        sendWin.close()
+    }
+
+    function test_sendWindowClearsMissingRecipientAndStopsOwnIdleSessionOnClose() {
+        controller.stopRadioCalls = 0
+        controller.radioActive = true
+        controller.devices = [{ peer_id: "peer-1", name: "Phone A" }]
+        controller.transfers = []
+        window.pendingFilePaths = ["/tmp/a.png"]
+        const sendWin = window.openSendWindow()
+        sendWin.startedRadioForSend = true
+        sendWin.chosenPeerId = "peer-1"
+
+        controller.devices = []
+        compare(sendWin.chosenPeerId, "")
+
+        sendWin.close()
+        compare(controller.stopRadioCalls, 1)
+    }
+
+    function test_repeatedNavigationAcrossAllFourDestinationsAndFormatting() {
+        for (let i = 0; i < 3; ++i) {
+            window.openTransfers()
+            compare(window.pageStack.currentItem.objectName, "kdrop-history-page")
+            window.openSettings()
+            compare(window.pageStack.currentItem.objectName, "kdrop-settings-page")
+            window.openSessionDiagnostics()
+            compare(window.pageStack.currentItem.objectName, "kdrop-session-diagnostics-page")
+        }
+        compare(window.pageStack.depth, 4)
+        compare(window.formatFileSize(0), "0 B")
+        compare(window.formatFileSize(766976), "749 KB")
     }
 }

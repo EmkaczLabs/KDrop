@@ -30,6 +30,7 @@ Kirigami.ApplicationWindow {
     property string selectedDestination: root.airDrop.destination
                                        || QtCore.StandardPaths.writableLocation(QtCore.StandardPaths.DownloadLocation) + "/AirDrop"
     property var pendingFilePaths: []
+    property var queuedSendBatches: []
 
     readonly property var activeTransferStates: ["waiting", "accepted", "sending", "transferring"]
     readonly property var activeTransfers: (airDrop.transfers || []).filter(item => activeTransferStates.includes(item.state))
@@ -69,7 +70,18 @@ Kirigami.ApplicationWindow {
         const date = new Date(value)
         if (!Number.isFinite(date.getTime()))
             return qsTr("Date unavailable")
-        return date.toLocaleString()
+        const now = new Date()
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+        const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+        const diffDays = Math.round((startOfToday.getTime() - startOfDate.getTime()) / 86400000)
+        const timeText = Qt.formatTime(date, "HH:mm")
+        if (diffDays === 0)
+            return qsTr("Today, %1").arg(timeText)
+        if (diffDays === 1)
+            return qsTr("Yesterday, %1").arg(timeText)
+        if (date.getFullYear() === now.getFullYear())
+            return Qt.formatDateTime(date, "d MMM, HH:mm")
+        return Qt.formatDateTime(date, "dd.MM.yyyy, HH:mm")
     }
 
     function controllerHasMethod(name) {
@@ -112,7 +124,10 @@ Kirigami.ApplicationWindow {
                 return existingPage
             }
         }
-        return root.pageStack.push(pageComponent)
+        // Parent to root.contentItem so QQuickItem is in the scene before componentComplete,
+        // without pre-inserting it into columnView before pageStack.push().
+        const pageObj = pageComponent.createObject(root.contentItem)
+        return root.pageStack.push(pageObj)
     }
 
     // Invoked by C++ tray / actions through the QML root object.
@@ -133,7 +148,24 @@ Kirigami.ApplicationWindow {
     }
 
     function openSendWindow() {
-        sendWindow.openForFiles()
+        const files = root.pendingFilePaths.slice()
+        if (sendWindow.visible && sendWindow.isRequestSending) {
+            if (files.length > 0) {
+                const q = root.queuedSendBatches.slice()
+                q.push(files)
+                root.queuedSendBatches = q
+            }
+            sendWindow.raise()
+            sendWindow.requestActivate()
+            return sendWindow
+        }
+        if (sendWindow.visible && sendWindow.requestPhase === "selecting") {
+            sendWindow.appendFiles(files)
+            sendWindow.raise()
+            sendWindow.requestActivate()
+            return sendWindow
+        }
+        sendWindow.openForFiles(files)
         return sendWindow
     }
 
@@ -233,13 +265,22 @@ Kirigami.ApplicationWindow {
         selectedDestination: root.selectedDestination
         simulationMode: root.simulationMode
         pendingFilePaths: root.pendingFilePaths
+        queuedCount: root.queuedSendBatches.length
         sizeFormatter: root.formatFileSize
         timestampFormatter: root.formatHistoryTimestamp
         onSendTriggered: (peerId, files) => {
-            root.airDrop.sendFiles(peerId, files)
             root.pendingFilePaths = []
         }
         onClearPendingFiles: root.pendingFilePaths = []
+        onNextQueuedRequested: {
+            if (root.queuedSendBatches.length === 0)
+                return
+            const q = root.queuedSendBatches.slice()
+            const nextFiles = q.shift()
+            root.queuedSendBatches = q
+            root.pendingFilePaths = nextFiles
+            sendWindow.openForFiles(nextFiles)
+        }
     }
 
     Shortcut {

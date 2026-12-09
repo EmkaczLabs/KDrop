@@ -25,11 +25,13 @@ Kirigami.ScrollablePage {
     actions: [
         Kirigami.Action {
             text: qsTr("Open folder")
+            tooltip: qsTr("Open the receive folder")
             icon.name: "folder-open"
             onTriggered: root.airDrop.requestOpenReceiveFolder()
         },
         Kirigami.Action {
             text: qsTr("Clear history")
+            tooltip: qsTr("Clear transfer history without deleting files")
             icon.name: "edit-clear-history"
             enabled: root.historyItems.length > 0
             onTriggered: root.clearHistoryRequested()
@@ -55,6 +57,7 @@ Kirigami.ScrollablePage {
                 model: root.activeTransfers
                 delegate: TransferCard {
                     required property var modelData
+                    required property int index
                     Layout.fillWidth: true
                     item: modelData
                     airDrop: root.airDrop
@@ -62,6 +65,7 @@ Kirigami.ScrollablePage {
                     simulationMode: root.simulationMode
                     sizeFormatter: root.sizeFormatter
                     timestampFormatter: root.timestampFormatter
+                    showSeparator: index + 1 < root.activeTransfers.length
                 }
             }
         }
@@ -90,6 +94,7 @@ Kirigami.ScrollablePage {
                 model: root.historyItems
                 delegate: TransferCard {
                     required property var modelData
+                    required property int index
                     Layout.fillWidth: true
                     item: modelData
                     airDrop: root.airDrop
@@ -97,6 +102,7 @@ Kirigami.ScrollablePage {
                     simulationMode: root.simulationMode
                     sizeFormatter: root.sizeFormatter
                     timestampFormatter: root.timestampFormatter
+                    showSeparator: index + 1 < root.historyItems.length
                 }
             }
         }

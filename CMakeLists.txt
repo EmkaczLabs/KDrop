@@ -209,4 +209,12 @@ if(BUILD_TESTING)
             "${CARGO_EXECUTABLE}" test --locked
             --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/backend/kdrop-backend/Cargo.toml"
     )
+
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME i18n-catalog-test
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/i18n/validate_po.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/po")
+
+    add_test(NAME runtime-warnings-test
+        COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/tests/qa/check_runtime_warnings.sh" $<TARGET_FILE:kdrop>)
 endif()

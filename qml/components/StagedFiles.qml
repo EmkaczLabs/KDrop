@@ -9,7 +9,10 @@ QQC2.Frame {
     id: root
 
     property var filePaths: []
+    property var airDrop: null
+    property var sizeFormatter: null
     property bool compact: false
+    property bool editable: true
     signal removeRequested(int index)
     signal clearRequested()
     signal addRequested()
@@ -22,6 +25,23 @@ QQC2.Frame {
         const idx = text.lastIndexOf("/")
         return idx >= 0 ? text.substring(idx + 1) : text
     }
+
+    function totalSizeLabel() {
+        if (!root.airDrop || typeof root.airDrop.localFileSize !== "function" || !root.sizeFormatter)
+            return ""
+        let total = 0
+        let known = 0
+        for (let i = 0; i < root.filePaths.length; ++i) {
+            const sz = Number(root.airDrop.localFileSize(String(root.filePaths[i])))
+            if (Number.isFinite(sz) && sz >= 0) {
+                total += sz
+                ++known
+            }
+        }
+        return known > 0 ? root.sizeFormatter(total) : ""
+    }
+
+    readonly property string totalSizeText: totalSizeLabel()
 
     ColumnLayout {
         anchors.fill: parent
@@ -39,12 +59,15 @@ QQC2.Frame {
 
             QQC2.Label {
                 Layout.fillWidth: true
-                text: qsTr("%n file(s) staged to send", "", root.filePaths.length)
+                text: root.totalSizeText.length > 0
+                      ? qsTr("%n file(s) · %1", "", root.filePaths.length).arg(root.totalSizeText)
+                      : qsTr("%n file(s) staged", "", root.filePaths.length)
                 font.bold: true
+                elide: Text.ElideRight
             }
 
             QQC2.ToolButton {
-                visible: !root.compact
+                visible: root.editable && !root.compact
                 icon.name: "list-add"
                 text: qsTr("Add")
                 display: QQC2.AbstractButton.TextBesideIcon
@@ -52,6 +75,7 @@ QQC2.Frame {
             }
 
             QQC2.ToolButton {
+                visible: root.editable
                 icon.name: "edit-clear"
                 text: qsTr("Clear")
                 display: QQC2.AbstractButton.TextBesideIcon
@@ -82,9 +106,11 @@ QQC2.Frame {
                 }
 
                 QQC2.ToolButton {
-                    visible: !root.compact
+                    visible: root.editable
                     icon.name: "list-remove"
                     Accessible.name: qsTr("Remove %1").arg(root.baseName(fileRow.modelData))
+                    QQC2.ToolTip.visible: hovered
+                    QQC2.ToolTip.text: qsTr("Remove %1").arg(root.baseName(fileRow.modelData))
                     onClicked: root.removeRequested(fileRow.index)
                 }
             }

@@ -15,10 +15,12 @@ Kirigami.ApplicationWindow {
     required property var pendingFilePaths
     required property var sizeFormatter
     required property var timestampFormatter
+    property int queuedCount: 0
 
     signal sendCompletedOrClosed()
     signal sendTriggered(string peerId, var files)
     signal clearPendingFiles()
+    signal nextQueuedRequested()
 
     objectName: "kdrop-send-window"
     title: qsTr("Send with KDrop")
@@ -28,27 +30,42 @@ Kirigami.ApplicationWindow {
     minimumHeight: 420
     visible: false
 
+    // Per-request state machine — completely isolated from unrelated transfers.
+    property int requestSerial: 0
+    property var requestFiles: []
     property string chosenPeerId: ""
+    property string chosenPeerName: ""
+    property string backendRequestId: ""
+    property string boundTransferId: ""
+    property string requestPhase: "idle" // idle | selecting | sending | completed | failed | cancelled
+    property string requestError: ""
+    property var boundTransfer: null
     property bool startedRadioForSend: false
-    property string activeSendTransferId: ""
     property bool autoDiscoverPending: false
 
     readonly property var devices: airDrop ? (airDrop.devices || []) : []
     readonly property var transfers: airDrop ? (airDrop.transfers || []) : []
     readonly property var activeTransfers: transfers.filter(t => ["waiting", "accepted", "sending", "transferring"].includes(t.state))
-    readonly property var latestOutgoing: {
-        for (let i = transfers.length - 1; i >= 0; --i) {
-            if (transfers[i].direction === "outgoing")
-                return transfers[i]
-        }
-        return null
-    }
-    readonly property bool isSending: Boolean(latestOutgoing && ["sending", "transferring", "accepted"].includes(latestOutgoing.state))
-    readonly property bool isCompleted: Boolean(latestOutgoing && latestOutgoing.state === "completed")
-    readonly property bool isFailedOrCancelled: Boolean(latestOutgoing && (latestOutgoing.state === "failed" || latestOutgoing.state === "cancelled"))
 
-    function openForFiles() {
+    readonly property bool isRequestSending: requestPhase === "sending"
+    readonly property bool isRequestCompleted: requestPhase === "completed"
+    readonly property bool isRequestFailedOrCancelled: requestPhase === "failed" || requestPhase === "cancelled"
+    readonly property bool canSend: Boolean(airDrop && airDrop.radioActive && airDrop.backendReady)
+                                    && chosenPeerId.length > 0
+                                    && requestFiles.length > 0
+                                    && requestPhase === "selecting"
+
+    function openForFiles(files) {
+        ++requestSerial
+        const sourceFiles = (files !== undefined ? files : pendingFilePaths) || []
+        requestFiles = sourceFiles.slice()
         chosenPeerId = ""
+        chosenPeerName = ""
+        backendRequestId = ""
+        boundTransferId = ""
+        requestError = ""
+        boundTransfer = null
+        requestPhase = "selecting"
         autoDiscoverPending = Boolean(airDrop && airDrop.radioActive)
         show()
         raise()
@@ -56,6 +73,54 @@ Kirigami.ApplicationWindow {
         if (autoDiscoverPending && airDrop && !airDrop.discovering) {
             autoDiscoverPending = false
             airDrop.discover(30)
+        }
+    }
+
+    function appendFiles(files) {
+        if (!files || files.length === 0)
+            return
+        const merged = requestFiles.slice()
+        for (let i = 0; i < files.length; ++i) {
+            const p = String(files[i] || "")
+            if (p.length > 0 && !merged.includes(p))
+                merged.push(p)
+        }
+        requestFiles = merged
+    }
+
+    function removeFileAt(index) {
+        if (index < 0 || index >= requestFiles.length)
+            return
+        const copy = requestFiles.slice()
+        copy.splice(index, 1)
+        requestFiles = copy
+        if (copy.length === 0)
+            clearPendingFiles()
+    }
+
+    function syncBoundTransfer() {
+        if (requestPhase !== "sending")
+            return
+        const list = transfers
+        for (let i = 0; i < list.length; ++i) {
+            const t = list[i]
+            const matchesTransfer = boundTransferId.length > 0 && String(t.transfer_id || "") === boundTransferId
+            const matchesRequest = backendRequestId.length > 0 && String(t.request_id || "") === backendRequestId
+            if (matchesTransfer || matchesRequest) {
+                if (boundTransferId.length === 0 && t.transfer_id)
+                    boundTransferId = String(t.transfer_id)
+                boundTransfer = t
+                const st = String(t.state || "")
+                if (st === "completed") {
+                    requestPhase = "completed"
+                } else if (st === "failed" || st === "interrupted") {
+                    requestPhase = "failed"
+                    requestError = String(t.error || qsTr("Transfer failed."))
+                } else if (st === "cancelled" || st === "declined") {
+                    requestPhase = "cancelled"
+                }
+                return
+            }
         }
     }
 
@@ -69,11 +134,28 @@ Kirigami.ApplicationWindow {
             }
         }
         function onDevicesChanged() {
-            if (root.chosenPeerId.length > 0) {
+            if (root.chosenPeerId.length > 0 && root.requestPhase === "selecting") {
                 const stillPresent = root.devices.some(d => String(d.peer_id) === root.chosenPeerId)
-                if (!stillPresent)
+                if (!stillPresent) {
                     root.chosenPeerId = ""
+                    root.chosenPeerName = ""
+                }
             }
+        }
+        function onSendRequestStarted(requestId, transferId) {
+            if (root.requestPhase === "sending" && root.backendRequestId.length > 0 && requestId === root.backendRequestId) {
+                root.boundTransferId = transferId
+                root.syncBoundTransfer()
+            }
+        }
+        function onSendRequestFailed(requestId, message) {
+            if (root.requestPhase === "sending" && root.backendRequestId.length > 0 && requestId === root.backendRequestId) {
+                root.requestPhase = "failed"
+                root.requestError = message
+            }
+        }
+        function onTransfersChanged() {
+            root.syncBoundTransfer()
         }
     }
 
@@ -107,17 +189,38 @@ Kirigami.ApplicationWindow {
                 text: qsTr("Mock mode: simulated devices and transfers.")
             }
 
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                visible: root.queuedCount > 0
+                type: Kirigami.MessageType.Information
+                text: qsTr("%n additional send request(s) queued.", "", root.queuedCount)
+                actions: [
+                    Kirigami.Action {
+                        visible: !root.isRequestSending
+                        text: qsTr("Open next")
+                        onTriggered: root.nextQueuedRequested()
+                    }
+                ]
+            }
+
             StagedFiles {
                 Layout.fillWidth: true
                 compact: true
-                filePaths: root.pendingFilePaths
-                onClearRequested: root.clearPendingFiles()
+                editable: root.requestPhase === "selecting"
+                filePaths: root.requestFiles
+                airDrop: root.airDrop
+                sizeFormatter: root.sizeFormatter
+                onRemoveRequested: index => root.removeFileAt(index)
+                onClearRequested: {
+                    root.requestFiles = []
+                    root.clearPendingFiles()
+                }
             }
 
-            // State 1: AirDrop disabled / starting / exclusive-mode confirmation
+            // AirDrop disabled / starting / exclusive-mode confirmation
             QQC2.Frame {
                 Layout.fillWidth: true
-                visible: !root.airDrop.radioActive
+                visible: !root.airDrop.radioActive && !root.isRequestCompleted
                 padding: Kirigami.Units.mediumSpacing
 
                 ColumnLayout {
@@ -200,10 +303,10 @@ Kirigami.ApplicationWindow {
                 }
             }
 
-            // State 2: Searching / Device picker
+            // Recipient picker (visible while selecting)
             ColumnLayout {
                 Layout.fillWidth: true
-                visible: root.airDrop.radioActive && !root.isSending && !root.isCompleted
+                visible: root.airDrop.radioActive && root.requestPhase === "selecting"
                 spacing: Kirigami.Units.smallSpacing
 
                 RowLayout {
@@ -227,9 +330,13 @@ Kirigami.ApplicationWindow {
                         id: recipientRow
                         required property var modelData
                         readonly property string peerId: String(modelData.peer_id || "")
+                        readonly property string peerName: String(modelData.name || qsTr("Apple device"))
                         Layout.fillWidth: true
                         highlighted: root.chosenPeerId === peerId
-                        onClicked: root.chosenPeerId = peerId
+                        onClicked: {
+                            root.chosenPeerId = peerId
+                            root.chosenPeerName = peerName
+                        }
 
                         contentItem: RowLayout {
                             spacing: Kirigami.Units.mediumSpacing
@@ -243,7 +350,7 @@ Kirigami.ApplicationWindow {
                                 spacing: 2
                                 QQC2.Label {
                                     Layout.fillWidth: true
-                                    text: String(recipientRow.modelData.name || qsTr("Apple device"))
+                                    text: recipientRow.peerName
                                     font.bold: true
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
@@ -252,7 +359,7 @@ Kirigami.ApplicationWindow {
                                     Layout.fillWidth: true
                                     text: root.chosenPeerId === recipientRow.peerId
                                           ? qsTr("Selected")
-                                          : qsTr("Click to select")
+                                          : qsTr("Available via AirDrop")
                                     color: root.chosenPeerId === recipientRow.peerId
                                            ? Kirigami.Theme.highlightColor
                                            : Kirigami.Theme.disabledTextColor
@@ -278,11 +385,11 @@ Kirigami.ApplicationWindow {
                 }
             }
 
-            // State 3: Active / Completed / Failed outgoing transfer
+            // Current request transfer progress / failure / completion
             TransferCard {
                 Layout.fillWidth: true
-                visible: Boolean(root.latestOutgoing) && (root.isSending || root.isCompleted || root.isFailedOrCancelled)
-                item: root.latestOutgoing || ({})
+                visible: Boolean(root.boundTransfer) && (root.isRequestSending || root.isRequestFailedOrCancelled)
+                item: root.boundTransfer || ({})
                 airDrop: root.airDrop
                 isHistory: false
                 simulationMode: root.simulationMode
@@ -290,38 +397,81 @@ Kirigami.ApplicationWindow {
                 timestampFormatter: root.timestampFormatter
             }
 
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                visible: root.isRequestFailedOrCancelled && !Boolean(root.boundTransfer) && root.requestError.length > 0
+                type: Kirigami.MessageType.Error
+                text: root.requestError
+            }
+
+            Kirigami.PlaceholderMessage {
+                Layout.fillWidth: true
+                visible: root.isRequestCompleted
+                icon.name: "dialog-ok-apply"
+                text: qsTr("Sent to %1").arg(root.chosenPeerName || qsTr("recipient"))
+                explanation: qsTr("%n file(s) transferred.", "", root.requestFiles.length)
+            }
+
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
 
                 QQC2.Button {
-                    text: qsTr("Close")
-                    icon.name: "window-close"
+                    visible: !root.isRequestCompleted && !root.isRequestSending
+                    text: qsTr("Cancel")
+                    icon.name: "dialog-cancel"
                     onClicked: root.close()
                 }
 
                 Item { Layout.fillWidth: true }
 
                 QQC2.Button {
-                    visible: !root.isSending && !root.isCompleted
-                    highlighted: true
-                    text: qsTr("Send")
-                    icon.name: "document-send"
-                    enabled: root.airDrop.radioActive
-                             && root.chosenPeerId.length > 0
-                             && root.pendingFilePaths.length > 0
+                    visible: root.isRequestFailedOrCancelled
+                    text: qsTr("Try again")
+                    icon.name: "view-refresh"
                     onClicked: {
-                        const files = root.pendingFilePaths
-                        root.sendTriggered(root.chosenPeerId, files)
+                        root.backendRequestId = ""
+                        root.boundTransferId = ""
+                        root.boundTransfer = null
+                        root.requestError = ""
+                        root.requestPhase = "selecting"
                     }
                 }
 
                 QQC2.Button {
-                    visible: root.isCompleted
+                    visible: root.requestPhase === "selecting"
                     highlighted: true
-                    text: qsTr("Done")
+                    text: qsTr("Send")
+                    icon.name: "document-send"
+                    enabled: root.canSend
+                    onClicked: {
+                        root.requestError = ""
+                        root.boundTransferId = ""
+                        root.boundTransfer = null
+                        root.requestPhase = "sending"
+                        const reqId = String(root.airDrop.sendFiles(root.chosenPeerId, root.requestFiles) || "")
+                        root.backendRequestId = reqId
+                        root.sendTriggered(root.chosenPeerId, root.requestFiles)
+                        if (reqId.length === 0) {
+                            root.requestPhase = "failed"
+                            root.requestError = String(root.airDrop.error || qsTr("Could not start transfer."))
+                        } else {
+                            root.syncBoundTransfer()
+                        }
+                    }
+                }
+
+                QQC2.Button {
+                    visible: root.isRequestCompleted
+                    highlighted: true
+                    text: root.queuedCount > 0 ? qsTr("Open next") : qsTr("Done")
                     icon.name: "dialog-ok-apply"
-                    onClicked: root.close()
+                    onClicked: {
+                        if (root.queuedCount > 0)
+                            root.nextQueuedRequested()
+                        else
+                            root.close()
+                    }
                 }
             }
         }

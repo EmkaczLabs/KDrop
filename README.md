@@ -2,7 +2,7 @@
 
 KDrop is a native KDE Plasma application for exchanging files with Apple devices through the AirDrop protocol, powered by [Owly](https://github.com/t4t5/owly).
 
-> **Early development — physical interoperability is unverified.** KDrop now includes an Owly-backed radio lifecycle, AirDrop discovery, incoming offer authorization and outgoing transfers. It has not been verified with a physical Apple device. Test only with devices and files you control, and review the exclusive-mode warning before starting a session.
+> **Development status:** Phase 3 verified real incoming and outgoing AirDrop transfers, KDE notifications, Dolphin integration, and radio cleanup with an iPhone on Intel AX210 (`owly 0.5.0`, exclusive mode channel 6). Phase 4 redesigned the native KDE Plasma 6 UI and dedicated `--send` window. Test only with devices and files you control, and review the exclusive-mode warning before starting a session.
 
 KDrop is an independent open-source project. It is not affiliated with Apple or KDE, and is not certified or endorsed by either.
 

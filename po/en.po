@@ -1,63 +1,82 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: KDrop 0.1\n"
-"PO-Revision-Date: 2026-12-08 00:00+0000\n"
-"Last-Translator: KDrop contributors\n"
-"Language-Team: KDrop\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"X-Qt-Contexts: true\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Qt-Contexts: true\n"
 
 #: ../qml/pages/AirDropPage.qml:34
 msgctxt "AirDropPage|"
 msgid "AirDrop"
 msgstr "AirDrop"
 
-#: ../qml/pages/AirDropPage.qml:43
+#: ../qml/pages/AirDropPage.qml:45
+#, qt-format
 msgctxt "AirDropPage|"
 msgid "Transfers (%1)"
-msgstr "Transferring"
+msgstr "Transfers (%1)"
 
-#: ../qml/pages/AirDropPage.qml:44
+#: ../qml/pages/AirDropPage.qml:46
 msgctxt "AirDropPage|"
 msgid "Transfers"
-msgstr "Transferring"
+msgstr "Transfers"
 
-#: ../qml/pages/AirDropPage.qml:49
+#: ../qml/pages/AirDropPage.qml:47
+msgctxt "AirDropPage|"
+msgid "View active transfers and history"
+msgstr "View active transfers and history"
+
+#: ../qml/pages/AirDropPage.qml:52
 msgctxt "AirDropPage|"
 msgid "Settings"
 msgstr "Settings"
 
-#: ../qml/pages/AirDropPage.qml:54
+#: ../qml/pages/AirDropPage.qml:53
+msgctxt "AirDropPage|"
+msgid "Configure KDrop preferences"
+msgstr "Configure KDrop preferences"
+
+#: ../qml/pages/AirDropPage.qml:58
 msgctxt "AirDropPage|"
 msgid "Diagnostics"
-msgstr "Wireless diagnostics"
+msgstr "Diagnostics"
 
-#: ../qml/pages/AirDropPage.qml:68
+#: ../qml/pages/AirDropPage.qml:59
+msgctxt "AirDropPage|"
+msgid "Hardware and session diagnostics"
+msgstr "Hardware and session diagnostics"
+
+#: ../qml/pages/AirDropPage.qml:73
 msgctxt "AirDropPage|"
 msgid "Mock mode active: devices, offers, and transfers are simulated locally."
 msgstr "Mock mode active: devices, offers, and transfers are simulated locally."
 
-#: ../qml/pages/AirDropPage.qml:146
+#: ../qml/pages/AirDropPage.qml:115
+msgctxt "AirDropPage|"
+msgid "Ready to share nearby"
+msgstr "Ready to share nearby"
+
+#: ../qml/pages/AirDropPage.qml:116
+msgctxt "AirDropPage|"
+msgid "Turn on AirDrop above to discover nearby Apple devices set to Everyone for 10 Minutes."
+msgstr "Turn on AirDrop above to discover nearby Apple devices set to Everyone for 10 Minutes."
+
+#: ../qml/pages/AirDropPage.qml:163
 msgctxt "AirDropPage|"
 msgid "Active transfers"
-msgstr "No active transfers."
+msgstr "Active transfers"
 
-#: ../qml/pages/AirDropPage.qml:149
+#: ../qml/pages/AirDropPage.qml:166
 msgctxt "AirDropPage|"
 msgid "View all"
 msgstr "View all"
 
 #: ../src/backend.cpp:25
 msgctxt "Backend|"
-msgid ""
-"Could not start Owly. Install Owly and make sure it is available on PATH."
-msgstr ""
-"Could not start Owly. Install Owly and make sure it is available on PATH."
-"Could not start Owly. Install Owly and make sure it is available on PATH."
+msgid "Could not start Owly. Install Owly and make sure it is available on PATH."
+msgstr "Could not start Owly. Install Owly and make sure it is available on PATH."
 
 #: ../src/backend.cpp:34
 msgctxt "Backend|"
@@ -78,14 +97,8 @@ msgstr "Owly returned invalid diagnostic data (exit code %1)."
 #: ../src/backend.cpp:61
 #, qt-format
 msgctxt "Backend|"
-msgid ""
-"Owly returned a diagnostic report but indicates the adapter is not ready "
-"(exit code %1)."
-msgstr ""
-"Owly returned a diagnostic report but indicates the adapter is not ready "
-"(exit code %1)."
-"Owly returned a diagnostic report but indicates the adapter is not ready "
-"(exit code %1)."
+msgid "Owly returned a diagnostic report but indicates the adapter is not ready (exit code %1)."
+msgstr "Owly returned a diagnostic report but indicates the adapter is not ready (exit code %1)."
 
 #: ../src/backend.cpp:103
 msgctxt "Backend|"
@@ -115,22 +128,22 @@ msgstr "Apple device"
 #: ../qml/components/DeviceList.qml:76
 msgctxt "DeviceList|"
 msgid "Available via AirDrop"
-msgstr "Disable AirDrop"
+msgstr "Available via AirDrop"
 
 #: ../qml/components/DeviceList.qml:85
 msgctxt "DeviceList|"
 msgid "Send"
-msgstr "Sending"
+msgstr "Send"
 
 #: ../qml/components/DeviceList.qml:85
 msgctxt "DeviceList|"
 msgid "Choose files…"
-msgstr "Choose files"
+msgstr "Choose files…"
 
 #: ../qml/components/DeviceList.qml:100
 msgctxt "DeviceList|"
 msgid "Searching for nearby devices…"
-msgstr "Searching for devices"
+msgstr "Searching for nearby devices…"
 
 #: ../qml/components/DeviceList.qml:100
 msgctxt "DeviceList|"
@@ -139,22 +152,18 @@ msgstr "No devices found"
 
 #: ../qml/components/DeviceList.qml:101
 msgctxt "DeviceList|"
-msgid ""
-"On your iPhone or Mac, keep the device unlocked and set AirDrop to Everyone "
-"for 10 Minutes."
-msgstr ""
-"On your iPhone or Mac, keep the device unlocked and set AirDrop to Everyone "
-"for 10 Minutes."
+msgid "On your iPhone or Mac, keep the device unlocked and set AirDrop to Everyone for 10 Minutes."
+msgstr "On your iPhone or Mac, keep the device unlocked and set AirDrop to Everyone for 10 Minutes."
 
 #: ../qml/components/DeviceList.qml:104
 msgctxt "DeviceList|"
 msgid "Search again"
-msgstr "Searching…"
+msgstr "Search again"
 
 #: ../qml/pages/DiagnosticsPage.qml:15
 msgctxt "DiagnosticsPage|"
 msgid "Diagnostics"
-msgstr "Wireless diagnostics"
+msgstr "Diagnostics"
 
 #: ../qml/pages/DiagnosticsPage.qml:25
 msgctxt "DiagnosticsPage|"
@@ -169,7 +178,7 @@ msgstr "Re-check hardware"
 #: ../qml/pages/DiagnosticsPage.qml:45
 msgctxt "DiagnosticsPage|"
 msgid "Wireless adapter & Owly"
-msgstr "Wireless adapter"
+msgstr "Wireless adapter & Owly"
 
 #: ../qml/pages/DiagnosticsPage.qml:49
 msgctxt "DiagnosticsPage|"
@@ -189,7 +198,7 @@ msgstr "Attention needed"
 #: ../qml/pages/DiagnosticsPage.qml:52
 msgctxt "DiagnosticsPage|"
 msgid "Not probed yet"
-msgstr "Not reported"
+msgstr "Not probed yet"
 
 #: ../qml/pages/DiagnosticsPage.qml:56
 msgctxt "DiagnosticsPage|"
@@ -200,7 +209,7 @@ msgstr "Owly version:"
 #: ../qml/pages/DiagnosticsPage.qml:71
 msgctxt "DiagnosticsPage|"
 msgid "Unavailable"
-msgstr "Size unavailable"
+msgstr "Unavailable"
 
 #: ../qml/pages/DiagnosticsPage.qml:61
 msgctxt "DiagnosticsPage|"
@@ -208,6 +217,7 @@ msgid "Station & driver:"
 msgstr "Station & driver:"
 
 #: ../qml/pages/DiagnosticsPage.qml:63
+#, qt-format
 msgctxt "DiagnosticsPage|"
 msgid "%1 (%2)"
 msgstr "%1 (%2)"
@@ -215,22 +225,23 @@ msgstr "%1 (%2)"
 #: ../qml/pages/DiagnosticsPage.qml:63
 msgctxt "DiagnosticsPage|"
 msgid "unknown"
-msgstr "unknown sender"
+msgstr "unknown"
 
 #: ../qml/pages/DiagnosticsPage.qml:68
 msgctxt "DiagnosticsPage|"
 msgid "Radio mode:"
-msgstr "Radio mode"
+msgstr "Radio mode:"
 
 #: ../qml/pages/DiagnosticsPage.qml:70
+#, qt-format
 msgctxt "DiagnosticsPage|"
 msgid "%1 · channel %2"
-msgstr "%1 · %2"
+msgstr "%1 · channel %2"
 
 #: ../qml/pages/DiagnosticsPage.qml:75
 msgctxt "DiagnosticsPage|"
 msgid "Receiver & discovery:"
-msgstr "Receive folder: %1"
+msgstr "Receiver & discovery:"
 
 #: ../qml/pages/DiagnosticsPage.qml:77
 msgctxt "DiagnosticsPage|"
@@ -249,19 +260,13 @@ msgstr "Off"
 
 #: ../qml/pages/DiagnosticsPage.qml:86
 msgctxt "DiagnosticsPage|"
-msgid ""
-"Exclusive mode temporarily disconnects normal Wi-Fi on single-radio adapters "
-"while AirDrop is active. UFW must allow TCP port 8771 from fe80::/10 on "
-"awdl0 for incoming offers."
-msgstr ""
-"Exclusive mode temporarily disconnects normal Wi-Fi on single-radio adapters "
-"while AirDrop is active. UFW must allow TCP port 8771 from fe80::/10 on "
-"awdl0 for incoming offers."
+msgid "Exclusive mode temporarily disconnects normal Wi-Fi on single-radio adapters while AirDrop is active. UFW must allow TCP port 8771 from fe80::/10 on awdl0 for incoming offers."
+msgstr "Exclusive mode temporarily disconnects normal Wi-Fi on single-radio adapters while AirDrop is active. UFW must allow TCP port 8771 from fe80::/10 on awdl0 for incoming offers."
 
 #: ../qml/pages/DiagnosticsPage.qml:99
 msgctxt "DiagnosticsPage|"
 msgid "Sanitized session diagnostics"
-msgstr "Wireless diagnostics"
+msgstr "Sanitized session diagnostics"
 
 #: ../qml/pages/DiagnosticsPage.qml:107
 msgctxt "DiagnosticsPage|"
@@ -276,7 +281,7 @@ msgstr "No backend session diagnostics recorded yet."
 #: ../qml/pages/DiagnosticsPage.qml:126
 msgctxt "DiagnosticsPage|"
 msgid "Copy diagnostics"
-msgstr "Wireless diagnostics"
+msgstr "Copy diagnostics"
 
 #: ../qml/components/DiscoveryRadar.qml:113
 #: ../qml/components/DiscoveryRadar.qml:145
@@ -287,7 +292,7 @@ msgstr "Apple device"
 #: ../qml/components/FileDropArea.qml:66
 msgctxt "FileDropArea|"
 msgid "Drop files to stage them"
-msgstr "Drop files to stage them for sending"
+msgstr "Drop files to stage them"
 
 #: ../qml/components/FileDropArea.qml:66
 msgctxt "FileDropArea|"
@@ -302,29 +307,32 @@ msgstr "Files are staged first and only sent after you choose a device."
 #: ../qml/components/FileDropArea.qml:81
 msgctxt "FileDropArea|"
 msgid "Select files…"
-msgstr "Send files…"
+msgstr "Select files…"
 
 #: ../qml/components/IncomingOfferCard.qml:17
 msgctxt "IncomingOfferCard|"
 msgid "Unknown sender"
-msgstr "unknown sender"
+msgstr "Unknown sender"
 
 #: ../qml/components/IncomingOfferCard.qml:63
+#, qt-format
 msgctxt "IncomingOfferCard|"
 msgid "Simulated offer from %1"
-msgstr "Simulated incoming offer from %1"
+msgstr "Simulated offer from %1"
 
 #: ../qml/components/IncomingOfferCard.qml:64
+#, qt-format
 msgctxt "IncomingOfferCard|"
 msgid "Incoming AirDrop from %1"
-msgstr "Incoming AirDrop offer from %1"
+msgstr "Incoming AirDrop from %1"
 
 #: ../qml/components/IncomingOfferCard.qml:76
+#, qt-format
 msgctxt "IncomingOfferCard|"
 msgid "%n file(s)"
 msgid_plural "%n file(s)"
-msgstr[0] "Open files"
-msgstr[1] "Open files"
+msgstr[0] "%n file"
+msgstr[1] "%n files"
 
 #: ../qml/components/IncomingOfferCard.qml:77
 #, qt-format
@@ -337,14 +345,16 @@ msgstr[1] "%n links"
 #: ../qml/components/IncomingOfferCard.qml:77
 msgctxt "IncomingOfferCard|"
 msgid "AirDrop offer"
-msgstr "AirDrop"
+msgstr "AirDrop offer"
 
 #: ../qml/components/IncomingOfferCard.qml:79
+#, qt-format
 msgctxt "IncomingOfferCard|"
 msgid "%1 · %2"
 msgstr "%1 · %2"
 
 #: ../qml/components/IncomingOfferCard.qml:102
+#, qt-format
 msgctxt "IncomingOfferCard|"
 msgid "%1 — %2"
 msgstr "%1 — %2"
@@ -361,6 +371,7 @@ msgid "Decline"
 msgstr "Decline"
 
 #: ../qml/components/IncomingOfferCard.qml:144
+#, qt-format
 msgctxt "IncomingOfferCard|"
 msgid "Decline incoming transfer from %1"
 msgstr "Decline incoming transfer from %1"
@@ -371,6 +382,7 @@ msgid "Accept"
 msgstr "Accept"
 
 #: ../qml/components/IncomingOfferCard.qml:152
+#, qt-format
 msgctxt "IncomingOfferCard|"
 msgid "Accept incoming transfer from %1"
 msgstr "Accept incoming transfer from %1"
@@ -445,14 +457,8 @@ msgstr "Could not find a private runtime directory for single-instance IPC."
 
 #: ../src/platform/singleinstance.cpp:65
 msgctxt "KDrop::Platform::SingleInstance|"
-msgid ""
-"KDrop is already running, but its local IPC endpoint did not accept the "
-"request."
-msgstr ""
-"KDrop is already running, but its local IPC endpoint did not accept the "
-"request."
-"KDrop is already running, but its local IPC endpoint did not accept the "
-"request."
+msgid "KDrop is already running, but its local IPC endpoint did not accept the request."
+msgstr "KDrop is already running, but its local IPC endpoint did not accept the request."
 
 #: ../src/platform/systemtray.cpp:23 ../src/platform/systemtray.cpp:25
 #: ../src/platform/systemtray.cpp:150
@@ -508,7 +514,7 @@ msgstr "Open receive folder"
 #: ../src/platform/systemtray.cpp:54
 msgctxt "KDrop::Platform::SystemTray|"
 msgid "Transfers"
-msgstr "Transferring"
+msgstr "Transfers"
 
 #: ../src/platform/systemtray.cpp:55
 msgctxt "KDrop::Platform::SystemTray|"
@@ -570,60 +576,60 @@ msgctxt "Main|"
 msgid "KDrop"
 msgstr "KDrop"
 
-#: ../qml/Main.qml:40
+#: ../qml/Main.qml:41
 msgctxt "Main|"
 msgid "Size unavailable"
 msgstr "Size unavailable"
 
-#: ../qml/Main.qml:49
+#: ../qml/Main.qml:50
 #, qt-format
 msgctxt "Main|"
 msgid "%1 %2"
 msgstr "%1 %2"
 
-#: ../qml/Main.qml:71
+#: ../qml/Main.qml:72
 msgctxt "Main|"
 msgid "Date unavailable"
 msgstr "Date unavailable"
 
-#: ../qml/Main.qml:257
+#: ../qml/Main.qml:79
+#, qt-format
+msgctxt "Main|"
+msgid "Today, %1"
+msgstr "Today, %1"
+
+#: ../qml/Main.qml:81
+#, qt-format
+msgctxt "Main|"
+msgid "Yesterday, %1"
+msgstr "Yesterday, %1"
+
+#: ../qml/Main.qml:298
 msgctxt "Main|"
 msgid "Restore default settings?"
 msgstr "Restore default settings?"
 
-#: ../qml/Main.qml:265
+#: ../qml/Main.qml:306
 msgctxt "Main|"
-msgid ""
-"This restores KDrop preferences and preserves transfer history. It does not "
-"start or stop AirDrop."
-msgstr ""
-"This restores KDrop preferences and preserves transfer history. It does not "
-"start or stop AirDrop."
-"This restores KDrop preferences and preserves transfer history. It does not "
-"start or stop AirDrop."
+msgid "This restores KDrop preferences and preserves transfer history. It does not start or stop AirDrop."
+msgstr "This restores KDrop preferences and preserves transfer history. It does not start or stop AirDrop."
 
-#: ../qml/Main.qml:271
+#: ../qml/Main.qml:312
 msgctxt "Main|"
 msgid "Clear transfer history?"
 msgstr "Clear transfer history?"
 
-#: ../qml/Main.qml:279
+#: ../qml/Main.qml:320
 msgctxt "Main|"
-msgid ""
-"This permanently removes the history records. Files on disk will not be "
-"changed."
-msgstr ""
-"This permanently removes the history records. Files on disk will not be "
-"changed."
-"This permanently removes the history records. Files on disk will not be "
-"changed."
+msgid "This permanently removes the history records. Files on disk will not be changed."
+msgstr "This permanently removes the history records. Files on disk will not be changed."
 
-#: ../qml/Main.qml:285
+#: ../qml/Main.qml:326
 msgctxt "Main|"
 msgid "Choose files to send"
 msgstr "Choose files to send"
 
-#: ../qml/Main.qml:304
+#: ../qml/Main.qml:345
 msgctxt "Main|"
 msgid "Choose the receive folder"
 msgstr "Choose the receive folder"
@@ -656,7 +662,7 @@ msgstr "Backend helper exited."
 #: ../src/backend/owlycontroller.cpp:370
 msgctxt "OwlyController|"
 msgid "Backend error: helper stopped unexpectedly."
-msgstr "The Owly backend stopped unexpectedly."
+msgstr "Backend error: helper stopped unexpectedly."
 
 #: ../src/backend/owlycontroller.cpp:371
 msgctxt "OwlyController|"
@@ -740,10 +746,8 @@ msgstr "Receiver listening and mDNS registered."
 
 #: ../src/backend/owlycontroller.cpp:1038
 msgctxt "OwlyController|"
-msgid ""
-"Receiver startup did not confirm both the listener and mDNS registration."
-msgstr ""
-"Receiver startup did not confirm both the listener and mDNS registration."
+msgid "Receiver startup did not confirm both the listener and mDNS registration."
+msgstr "Receiver startup did not confirm both the listener and mDNS registration."
 
 #: ../src/backend/owlycontroller.cpp:1039
 msgctxt "OwlyController|"
@@ -768,12 +772,12 @@ msgstr "Receiver stopped. Owly did not confirm radio release; retry cleanup."
 #: ../src/backend/owlycontroller.cpp:1061
 msgctxt "OwlyController|"
 msgid "The AirDrop receiver stopped unexpectedly."
-msgstr "The Owly backend stopped unexpectedly."
+msgstr "The AirDrop receiver stopped unexpectedly."
 
 #: ../src/backend/owlycontroller.cpp:1065
 msgctxt "OwlyController|"
 msgid "AirDrop session stopped."
-msgstr "AirDrop session"
+msgstr "AirDrop session stopped."
 
 #: ../src/backend/owlycontroller.cpp:1084
 msgctxt "OwlyController|"
@@ -788,7 +792,7 @@ msgstr "Discovery started without Bluetooth wake. Check that Bluetooth is on."
 #: ../src/backend/owlycontroller.cpp:1089
 msgctxt "OwlyController|"
 msgid "mDNS browsing is unavailable."
-msgstr "Size unavailable"
+msgstr "mDNS browsing is unavailable."
 
 #: ../src/backend/owlycontroller.cpp:1089
 msgctxt "OwlyController|"
@@ -796,91 +800,94 @@ msgid "Owly’s list of AWDL peers is unavailable."
 msgstr "Owly’s list of AWDL peers is unavailable."
 
 #: ../src/backend/owlycontroller.cpp:1091
+#, qt-format
 msgctxt "OwlyController|"
 msgid "Search ended with %1 confirmed receivers."
-msgstr "Open the configured receive folder"
+msgstr "Search ended with %1 confirmed receivers."
 
-#: ../src/backend/owlycontroller.cpp:1256
+#: ../src/backend/owlycontroller.cpp:1260
 msgctxt "OwlyController|"
 msgid "Backend error: command failed."
 msgstr "Backend error: command failed."
 
-#: ../src/backend/owlycontroller.cpp:1256
+#: ../src/backend/owlycontroller.cpp:1260
 msgctxt "OwlyController|"
 msgid "Transfer failed."
-msgstr "AirDrop transfer failed"
+msgstr "Transfer failed."
 
-#: ../src/backend/owlycontroller.cpp:1368
+#: ../src/backend/owlycontroller.cpp:1372
 msgctxt "OwlyController|"
 msgid "Start the simulated AirDrop session before discovering devices."
 msgstr "Start the simulated AirDrop session before discovering devices."
 
-#: ../src/backend/owlycontroller.cpp:1439
+#: ../src/backend/owlycontroller.cpp:1443
 msgctxt "OwlyController|"
 msgid "Start the simulated AirDrop session before sending files."
 msgstr "Start the simulated AirDrop session before sending files."
 
-#: ../src/backend/owlycontroller.cpp:1470
+#: ../src/backend/owlycontroller.cpp:1474
 msgctxt "OwlyController|"
 msgid "The simulated device rejected this transfer."
 msgstr "The simulated device rejected this transfer."
 
-#: ../src/backend/owlycontroller.cpp:1604
+#: ../src/backend/owlycontroller.cpp:1619
 msgctxt "OwlyController|"
 msgid "yes"
 msgstr "yes"
 
-#: ../src/backend/owlycontroller.cpp:1604
+#: ../src/backend/owlycontroller.cpp:1619
 msgctxt "OwlyController|"
 msgid "no"
 msgstr "no"
 
-#: ../src/backend/owlycontroller.cpp:1607
+#: ../src/backend/owlycontroller.cpp:1622
 msgctxt "OwlyController|"
 msgid "Simulated session"
-msgstr "Simulated send to %1"
+msgstr "Simulated session"
 
-#: ../src/backend/owlycontroller.cpp:1608
+#: ../src/backend/owlycontroller.cpp:1623
 #, qt-format
 msgctxt "OwlyController|"
 msgid "Backend version: %1"
 msgstr "Backend version: %1"
 
-#: ../src/backend/owlycontroller.cpp:1608
-#: ../src/backend/owlycontroller.cpp:1609
+#: ../src/backend/owlycontroller.cpp:1623
+#: ../src/backend/owlycontroller.cpp:1624
 msgctxt "OwlyController|"
 msgid "unknown"
-msgstr "unknown sender"
+msgstr "unknown"
 
-#: ../src/backend/owlycontroller.cpp:1609
+#: ../src/backend/owlycontroller.cpp:1624
 #, qt-format
 msgctxt "OwlyController|"
 msgid "Owly library version: %1"
 msgstr "Owly library version: %1"
 
-#: ../src/backend/owlycontroller.cpp:1610
+#: ../src/backend/owlycontroller.cpp:1625
+#, qt-format
 msgctxt "OwlyController|"
 msgid "Backend connected: %1"
-msgstr "Retry backend connection"
+msgstr "Backend connected: %1"
 
-#: ../src/backend/owlycontroller.cpp:1611
+#: ../src/backend/owlycontroller.cpp:1626
 #, qt-format
 msgctxt "OwlyController|"
 msgid "Radio lease held: %1"
 msgstr "Radio lease held: %1"
 
-#: ../src/backend/owlycontroller.cpp:1612
+#: ../src/backend/owlycontroller.cpp:1627
+#, qt-format
 msgctxt "OwlyController|"
 msgid "Receiver listening: %1"
-msgstr "Receive folder: %1"
+msgstr "Receiver listening: %1"
 
-#: ../src/backend/owlycontroller.cpp:1613
+#: ../src/backend/owlycontroller.cpp:1628
 #, qt-format
 msgctxt "OwlyController|"
 msgid "mDNS registered: %1"
 msgstr "mDNS registered: %1"
 
-#: ../src/backend/owlycontroller.cpp:1614
+#: ../src/backend/owlycontroller.cpp:1629
 #, qt-format
 msgctxt "OwlyController|"
 msgid "Discovery running: %1"
@@ -977,125 +984,160 @@ msgctxt "QObject|"
 msgid "Mock device: %1"
 msgstr "Mock device: %1"
 
-#: ../qml/windows/SendWindow.qml:24 ../qml/windows/SendWindow.qml:96
+#: ../qml/windows/SendWindow.qml:26 ../qml/windows/SendWindow.qml:178
 msgctxt "SendWindow|"
 msgid "Send with KDrop"
-msgstr "Open KDrop"
+msgstr "Send with KDrop"
 
-#: ../qml/windows/SendWindow.qml:107
+#: ../qml/windows/SendWindow.qml:118
+msgctxt "SendWindow|"
+msgid "Transfer failed."
+msgstr "Transfer failed."
+
+#: ../qml/windows/SendWindow.qml:189
 msgctxt "SendWindow|"
 msgid "Mock mode: simulated devices and transfers."
-msgstr "The simulated device rejected this transfer."
+msgstr "Mock mode: simulated devices and transfers."
 
-#: ../qml/windows/SendWindow.qml:145
+#: ../qml/windows/SendWindow.qml:196
+#, qt-format
+msgctxt "SendWindow|"
+msgid "%n additional send request(s) queued."
+msgid_plural "%n additional send request(s) queued."
+msgstr[0] "%n additional send request queued."
+msgstr[1] "%n additional send requests queued."
+
+#: ../qml/windows/SendWindow.qml:200 ../qml/windows/SendWindow.qml:467
+msgctxt "SendWindow|"
+msgid "Open next"
+msgstr "Open next"
+
+#: ../qml/windows/SendWindow.qml:248
 msgctxt "SendWindow|"
 msgid "Starting AirDrop…"
-msgstr "Starting AirDrop"
+msgstr "Starting AirDrop…"
 
-#: ../qml/windows/SendWindow.qml:146
+#: ../qml/windows/SendWindow.qml:249
 msgctxt "SendWindow|"
 msgid "AirDrop is off"
-msgstr "AirDrop sharing is off"
+msgstr "AirDrop is off"
 
-#: ../qml/windows/SendWindow.qml:154
+#: ../qml/windows/SendWindow.qml:257
 msgctxt "SendWindow|"
 msgid "Start AirDrop to discover nearby Apple devices."
-msgstr "Visible to nearby Apple devices"
+msgstr "Start AirDrop to discover nearby Apple devices."
 
-#: ../qml/windows/SendWindow.qml:160
+#: ../qml/windows/SendWindow.qml:263
 msgctxt "SendWindow|"
 msgid "Starting…"
 msgstr "Starting…"
 
-#: ../qml/windows/SendWindow.qml:160
+#: ../qml/windows/SendWindow.qml:263
 msgctxt "SendWindow|"
 msgid "Start AirDrop"
 msgstr "Start AirDrop"
 
-#: ../qml/windows/SendWindow.qml:175
+#: ../qml/windows/SendWindow.qml:278
 #, qt-format
 msgctxt "SendWindow|"
-msgid ""
-"Exclusive mode (%1) will temporarily disconnect normal Wi-Fi while sharing."
-msgstr ""
-"Exclusive mode (%1) will temporarily disconnect normal Wi-Fi while sharing."
+msgid "Exclusive mode (%1) will temporarily disconnect normal Wi-Fi while sharing."
+msgstr "Exclusive mode (%1) will temporarily disconnect normal Wi-Fi while sharing."
 
-#: ../qml/windows/SendWindow.qml:175
+#: ../qml/windows/SendWindow.qml:278
 msgctxt "SendWindow|"
 msgid "exclusive"
 msgstr "exclusive"
 
-#: ../qml/windows/SendWindow.qml:178
+#: ../qml/windows/SendWindow.qml:281
 msgctxt "SendWindow|"
 msgid "Continue"
 msgstr "Continue"
 
-#: ../qml/windows/SendWindow.qml:183
+#: ../qml/windows/SendWindow.qml:286 ../qml/windows/SendWindow.qml:421
 msgctxt "SendWindow|"
 msgid "Cancel"
 msgstr "Cancel"
 
-#: ../qml/windows/SendWindow.qml:214
+#: ../qml/windows/SendWindow.qml:317
 msgctxt "SendWindow|"
 msgid "Choose a recipient"
-msgstr "Choose the receive folder"
+msgstr "Choose a recipient"
 
-#: ../qml/windows/SendWindow.qml:217
+#: ../qml/windows/SendWindow.qml:320
 msgctxt "SendWindow|"
 msgid "Searching…"
 msgstr "Searching…"
 
-#: ../qml/windows/SendWindow.qml:217
+#: ../qml/windows/SendWindow.qml:320
 msgctxt "SendWindow|"
 msgid "Refresh"
 msgstr "Refresh"
 
-#: ../qml/windows/SendWindow.qml:246
+#: ../qml/windows/SendWindow.qml:333
 msgctxt "SendWindow|"
 msgid "Apple device"
 msgstr "Apple device"
 
-#: ../qml/windows/SendWindow.qml:254
+#: ../qml/windows/SendWindow.qml:361
 msgctxt "SendWindow|"
 msgid "Selected"
 msgstr "Selected"
 
-#: ../qml/windows/SendWindow.qml:255
+#: ../qml/windows/SendWindow.qml:362
 msgctxt "SendWindow|"
-msgid "Click to select"
-msgstr "Click to select"
+msgid "Available via AirDrop"
+msgstr "Available via AirDrop"
 
-#: ../qml/windows/SendWindow.qml:270
+#: ../qml/windows/SendWindow.qml:411
+#, qt-format
+msgctxt "SendWindow|"
+msgid "Sent to %1"
+msgstr "Sent to %1"
+
+#: ../qml/windows/SendWindow.qml:411
+msgctxt "SendWindow|"
+msgid "recipient"
+msgstr "recipient"
+
+#: ../qml/windows/SendWindow.qml:412
+#, qt-format
+msgctxt "SendWindow|"
+msgid "%n file(s) transferred."
+msgid_plural "%n file(s) transferred."
+msgstr[0] "%n file transferred."
+msgstr[1] "%n files transferred."
+
+#: ../qml/windows/SendWindow.qml:377
 msgctxt "SendWindow|"
 msgid "Searching for devices…"
-msgstr "Searching for devices"
+msgstr "Searching for devices…"
 
-#: ../qml/windows/SendWindow.qml:270
+#: ../qml/windows/SendWindow.qml:377
 msgctxt "SendWindow|"
 msgid "No devices found"
 msgstr "No devices found"
 
-#: ../qml/windows/SendWindow.qml:271
+#: ../qml/windows/SendWindow.qml:378
 msgctxt "SendWindow|"
 msgid "Set AirDrop to Everyone for 10 Minutes on the receiving Apple device."
 msgstr "Set AirDrop to Everyone for 10 Minutes on the receiving Apple device."
 
-#: ../qml/windows/SendWindow.qml:274
+#: ../qml/windows/SendWindow.qml:381 ../qml/windows/SendWindow.qml:430
 msgctxt "SendWindow|"
 msgid "Try again"
 msgstr "Try again"
 
-#: ../qml/windows/SendWindow.qml:298
-msgctxt "SendWindow|"
-msgid "Close"
-msgstr "Close"
-
-#: ../qml/windows/SendWindow.qml:308
+#: ../qml/windows/SendWindow.qml:444
 msgctxt "SendWindow|"
 msgid "Send"
-msgstr "Sending"
+msgstr "Send"
 
-#: ../qml/windows/SendWindow.qml:322
+#: ../qml/windows/SendWindow.qml:457
+msgctxt "SendWindow|"
+msgid "Could not start transfer."
+msgstr "Could not start transfer."
+
+#: ../qml/windows/SendWindow.qml:467
 msgctxt "SendWindow|"
 msgid "Done"
 msgstr "Done"
@@ -1113,12 +1155,12 @@ msgstr "General"
 #: ../qml/pages/SettingsPage.qml:45
 msgctxt "SettingsPage|"
 msgid "Device name:"
-msgstr "Device display name"
+msgstr "Device name:"
 
 #: ../qml/pages/SettingsPage.qml:53
 msgctxt "SettingsPage|"
 msgid "KDrop Linux"
-msgstr "KDrop"
+msgstr "KDrop Linux"
 
 #: ../qml/pages/SettingsPage.qml:63
 msgctxt "SettingsPage|"
@@ -1128,7 +1170,7 @@ msgstr "Apply"
 #: ../qml/pages/SettingsPage.qml:73
 msgctxt "SettingsPage|"
 msgid "Default visibility:"
-msgstr "Default visibility duration"
+msgstr "Default visibility:"
 
 #: ../qml/pages/SettingsPage.qml:78
 msgctxt "SettingsPage|"
@@ -1148,7 +1190,7 @@ msgstr "Until disabled"
 #: ../qml/pages/SettingsPage.qml:92
 msgctxt "SettingsPage|"
 msgid "Receive folder:"
-msgstr "Receive folder: %1"
+msgstr "Receive folder:"
 
 #: ../qml/pages/SettingsPage.qml:104
 msgctxt "SettingsPage|"
@@ -1159,8 +1201,6 @@ msgstr "Change…"
 msgctxt "SettingsPage|"
 msgid "Stop AirDrop before changing the receive folder."
 msgstr "Stop AirDrop before changing the receive folder."
-"Stop AirDrop before changing the receive folder. This choice is saved for "
-"the next session."
 
 #: ../qml/pages/SettingsPage.qml:133
 msgctxt "SettingsPage|"
@@ -1170,7 +1210,7 @@ msgstr "Desktop integration"
 #: ../qml/pages/SettingsPage.qml:138
 msgctxt "SettingsPage|"
 msgid "Show desktop notifications for incoming offers and transfers"
-msgstr "Show desktop notifications"
+msgstr "Show desktop notifications for incoming offers and transfers"
 
 #: ../qml/pages/SettingsPage.qml:146
 msgctxt "SettingsPage|"
@@ -1180,7 +1220,7 @@ msgstr "Keep KDrop running in the system tray when the window closes"
 #: ../qml/pages/SettingsPage.qml:154
 msgctxt "SettingsPage|"
 msgid "Start KDrop automatically when I sign in (AirDrop stays off)"
-msgstr "Start KDrop automatically when I sign in"
+msgstr "Start KDrop automatically when I sign in (AirDrop stays off)"
 
 #: ../qml/pages/SettingsPage.qml:173
 msgctxt "SettingsPage|"
@@ -1190,7 +1230,7 @@ msgstr "Privacy and storage"
 #: ../qml/pages/SettingsPage.qml:182
 msgctxt "SettingsPage|"
 msgid "History records to retain:"
-msgstr "History records to keep"
+msgstr "History records to retain:"
 
 #: ../qml/pages/SettingsPage.qml:194
 msgctxt "SettingsPage|"
@@ -1199,71 +1239,78 @@ msgstr "Clear history"
 
 #: ../qml/pages/SettingsPage.qml:206
 msgctxt "SettingsPage|"
-msgid ""
-"Incoming transfers always require explicit approval. Received files are "
-"never opened automatically."
-msgstr ""
-"Incoming transfers always require explicit approval. Received files are "
-"never opened automatically."
+msgid "Incoming transfers always require explicit approval. Received files are never opened automatically."
+msgstr "Incoming transfers always require explicit approval. Received files are never opened automatically."
 
 #: ../qml/pages/SettingsPage.qml:221
 msgctxt "SettingsPage|"
 msgid "Hardware diagnostics"
-msgstr "Wireless diagnostics"
+msgstr "Hardware diagnostics"
 
 #: ../qml/pages/SettingsPage.qml:229
 msgctxt "SettingsPage|"
 msgid "Restore defaults"
 msgstr "Restore defaults"
 
-#: ../qml/components/StagedFiles.qml:42
+#: ../qml/components/StagedFiles.qml:63
+#, qt-format
 msgctxt "StagedFiles|"
-msgid "%n file(s) staged to send"
-msgid_plural "%n file(s) staged to send"
-msgstr[0] "Drop files to stage them for sending"
-msgstr[1] "Drop files to stage them for sending"
+msgid "%n file(s) · %1"
+msgid_plural "%n file(s) · %1"
+msgstr[0] "%n file · %1"
+msgstr[1] "%n files · %1"
 
-#: ../qml/components/StagedFiles.qml:49
+#: ../qml/components/StagedFiles.qml:64
+#, qt-format
+msgctxt "StagedFiles|"
+msgid "%n file(s) staged"
+msgid_plural "%n file(s) staged"
+msgstr[0] "%n file staged"
+msgstr[1] "%n files staged"
+
+#: ../qml/components/StagedFiles.qml:72
 msgctxt "StagedFiles|"
 msgid "Add"
 msgstr "Add"
 
-#: ../qml/components/StagedFiles.qml:56
+#: ../qml/components/StagedFiles.qml:80
 msgctxt "StagedFiles|"
 msgid "Clear"
 msgstr "Clear"
 
-#: ../qml/components/StagedFiles.qml:87
+#: ../qml/components/StagedFiles.qml:111 ../qml/components/StagedFiles.qml:113
+#, qt-format
 msgctxt "StagedFiles|"
 msgid "Remove %1"
-msgstr "Remove"
+msgstr "Remove %1"
 
-#: ../qml/components/StagedFiles.qml:95
+#: ../qml/components/StagedFiles.qml:121
+#, qt-format
 msgctxt "StagedFiles|"
 msgid "+ %n more file(s)"
 msgid_plural "+ %n more file(s)"
-msgstr[0] "… and %n more file(s)"
-msgstr[1] "… and %n more file(s)"
+msgstr[0] "+ %n more file(s)"
+msgstr[1] "+ %n more file(s)"
 
-#: ../qml/components/TransferCard.qml:20
+#: ../qml/components/TransferCard.qml:21
 msgctxt "TransferCard|"
 msgid "Device"
-msgstr "device"
+msgstr "Device"
 
-#: ../qml/components/TransferCard.qml:20
+#: ../qml/components/TransferCard.qml:21
 msgctxt "TransferCard|"
 msgid "Sender"
-msgstr "Sending"
+msgstr "Sender"
 
 #: ../qml/components/TransferCard.qml:38
 msgctxt "TransferCard|"
 msgid "Waiting for confirmation"
-msgstr "Waiting for your approval"
+msgstr "Waiting for confirmation"
 
 #: ../qml/components/TransferCard.qml:39
 msgctxt "TransferCard|"
 msgid "Accepted"
-msgstr "Accept"
+msgstr "Accepted"
 
 #: ../qml/components/TransferCard.qml:40
 msgctxt "TransferCard|"
@@ -1292,107 +1339,137 @@ msgstr "Declined"
 
 #: ../qml/components/TransferCard.qml:44
 msgctxt "TransferCard|"
+msgid "Declined or timed out"
+msgstr "Declined or timed out"
+
+#: ../qml/components/TransferCard.qml:45
+msgctxt "TransferCard|"
+msgid "Withdrawn"
+msgstr "Withdrawn"
+
+#: ../qml/components/TransferCard.qml:46
+msgctxt "TransferCard|"
 msgid "Cancelled"
 msgstr "Cancelled"
 
-#: ../qml/components/TransferCard.qml:45
+#: ../qml/components/TransferCard.qml:47
 msgctxt "TransferCard|"
 msgid "Interrupted"
 msgstr "Interrupted"
 
-#: ../qml/components/TransferCard.qml:46
+#: ../qml/components/TransferCard.qml:48
 msgctxt "TransferCard|"
 msgid "Failed"
 msgstr "Failed"
 
-#: ../qml/components/TransferCard.qml:81
+#: ../qml/components/TransferCard.qml:65
+#, qt-format
+msgctxt "TransferCard|"
+msgid "%1 (+ %n more)"
+msgid_plural "%1 (+ %n more)"
+msgstr[0] "%1 (+ %n more)"
+msgstr[1] "%1 (+ %n more)"
+
+#: ../qml/components/TransferCard.qml:87
+#, qt-format
 msgctxt "TransferCard|"
 msgid "From %1"
 msgstr "From %1"
 
-#: ../qml/components/TransferCard.qml:82
+#: ../qml/components/TransferCard.qml:88
+#, qt-format
 msgctxt "TransferCard|"
 msgid "To %1"
 msgstr "To %1"
 
-#: ../qml/components/TransferCard.qml:95
+#: ../qml/components/TransferCard.qml:102
+#, qt-format
 msgctxt "TransferCard|"
 msgid "%1 · %2"
 msgstr "%1 · %2"
 
-#: ../qml/components/TransferCard.qml:102
+#: ../qml/components/TransferCard.qml:110
 msgctxt "TransferCard|"
 msgid "Cancel"
 msgstr "Cancel"
 
-#: ../qml/components/TransferCard.qml:110
+#: ../qml/components/TransferCard.qml:118
+#: ../qml/components/TransferCard.qml:120
 msgctxt "TransferCard|"
 msgid "Remove history entry"
 msgstr "Remove history entry"
 
-#: ../qml/components/TransferCard.qml:129
+#: ../qml/components/TransferCard.qml:139
+#, qt-format
 msgctxt "TransferCard|"
 msgid "%1 of %2 sent"
-msgstr "%1 min %2 sec"
+msgstr "%1 of %2 sent"
 
-#: ../qml/components/TransferCard.qml:156
+#: ../qml/components/TransferCard.qml:166
 msgctxt "TransferCard|"
 msgid "Open first file"
-msgstr "Open file"
+msgstr "Open first file"
 
-#: ../qml/components/TransferCard.qml:156
+#: ../qml/components/TransferCard.qml:166
 msgctxt "TransferCard|"
 msgid "Open file"
 msgstr "Open file"
 
-#: ../qml/components/TransferCard.qml:163
+#: ../qml/components/TransferCard.qml:173
 msgctxt "TransferCard|"
 msgid "Show in Dolphin"
 msgstr "Show in Dolphin"
 
-#: ../qml/components/TransferCard.qml:169
+#: ../qml/components/TransferCard.qml:179
 msgctxt "TransferCard|"
 msgid "Open folder"
-msgstr "Open file"
+msgstr "Open folder"
 
 #: ../qml/pages/TransfersPage.qml:20
 msgctxt "TransfersPage|"
 msgid "Transfers"
-msgstr "Transferring"
+msgstr "Transfers"
 
 #: ../qml/pages/TransfersPage.qml:27
 msgctxt "TransfersPage|"
 msgid "Open folder"
-msgstr "Open file"
+msgstr "Open folder"
 
-#: ../qml/pages/TransfersPage.qml:32
+#: ../qml/pages/TransfersPage.qml:28
+msgctxt "TransfersPage|"
+msgid "Open the receive folder"
+msgstr "Open the receive folder"
+
+#: ../qml/pages/TransfersPage.qml:33
 msgctxt "TransfersPage|"
 msgid "Clear history"
 msgstr "Clear history"
 
-#: ../qml/pages/TransfersPage.qml:51
+#: ../qml/pages/TransfersPage.qml:34
+msgctxt "TransfersPage|"
+msgid "Clear transfer history without deleting files"
+msgstr "Clear transfer history without deleting files"
+
+#: ../qml/pages/TransfersPage.qml:53
 msgctxt "TransfersPage|"
 msgid "Active transfers"
-msgstr "No active transfers."
+msgstr "Active transfers"
 
-#: ../qml/pages/TransfersPage.qml:77
+#: ../qml/pages/TransfersPage.qml:81
+#, qt-format
 msgctxt "TransfersPage|"
 msgid "Recent transfers (%1)"
-msgstr "Current transfers"
+msgstr "Recent transfers (%1)"
 
-#: ../qml/pages/TransfersPage.qml:85
+#: ../qml/pages/TransfersPage.qml:89
 msgctxt "TransfersPage|"
 msgid "No transfers yet"
-msgstr "No transfer history yet."
+msgstr "No transfers yet"
 
-#: ../qml/pages/TransfersPage.qml:86
+#: ../qml/pages/TransfersPage.qml:90
 msgctxt "TransfersPage|"
-msgid ""
-"Sent and received AirDrop files will appear here. Clearing history never "
-"deletes files from disk."
-msgstr ""
-"Sent and received AirDrop files will appear here. Clearing history never "
-"deletes files from disk."
+msgid "Sent and received AirDrop files will appear here. Clearing history never deletes files from disk."
+msgstr "Sent and received AirDrop files will appear here. Clearing history never deletes files from disk."
 
 #: ../qml/components/VisibilityControl.qml:31
 #, qt-format
@@ -1401,9 +1478,10 @@ msgid "%1m %2s"
 msgstr "%1m %2s"
 
 #: ../qml/components/VisibilityControl.qml:32
+#, qt-format
 msgctxt "VisibilityControl|"
 msgid "%1s"
-msgstr "%1 sec"
+msgstr "%1s"
 
 #: ../qml/components/VisibilityControl.qml:37
 msgctxt "VisibilityControl|"
@@ -1413,12 +1491,12 @@ msgstr "Attention needed"
 #: ../qml/components/VisibilityControl.qml:39
 msgctxt "VisibilityControl|"
 msgid "Starting AirDrop…"
-msgstr "Starting AirDrop"
+msgstr "Starting AirDrop…"
 
 #: ../qml/components/VisibilityControl.qml:41
 msgctxt "VisibilityControl|"
 msgid "Stopping AirDrop…"
-msgstr "Stop AirDrop"
+msgstr "Stopping AirDrop…"
 
 #: ../qml/components/VisibilityControl.qml:44
 msgctxt "VisibilityControl|"
@@ -1438,7 +1516,7 @@ msgstr "Connecting…"
 #: ../qml/components/VisibilityControl.qml:49
 msgctxt "VisibilityControl|"
 msgid "AirDrop is off"
-msgstr "AirDrop sharing is off"
+msgstr "AirDrop is off"
 
 #: ../qml/components/VisibilityControl.qml:97
 #, qt-format
@@ -1449,7 +1527,7 @@ msgstr "%1 left"
 #: ../qml/components/VisibilityControl.qml:98
 msgctxt "VisibilityControl|"
 msgid "Expiring…"
-msgstr "Starting…"
+msgstr "Expiring…"
 
 #: ../qml/components/VisibilityControl.qml:111
 msgctxt "VisibilityControl|"
@@ -1458,12 +1536,8 @@ msgstr "Everyone visibility active. Contacts Only is not supported by Owly."
 
 #: ../qml/components/VisibilityControl.qml:112
 msgctxt "VisibilityControl|"
-msgid ""
-"Turn on AirDrop to share with nearby Apple devices set to Everyone for 10 "
-"Minutes."
-msgstr ""
-"Turn on AirDrop to share with nearby Apple devices set to Everyone for 10 "
-"Minutes."
+msgid "Turn on AirDrop to share with nearby Apple devices set to Everyone for 10 Minutes."
+msgstr "Turn on AirDrop to share with nearby Apple devices set to Everyone for 10 Minutes."
 
 #: ../qml/components/VisibilityControl.qml:122
 msgctxt "VisibilityControl|"
@@ -1488,17 +1562,17 @@ msgstr "Turn On"
 #: ../qml/components/VisibilityControl.qml:128
 msgctxt "VisibilityControl|"
 msgid "Turn off AirDrop"
-msgstr "Stop AirDrop"
+msgstr "Turn off AirDrop"
 
 #: ../qml/components/VisibilityControl.qml:128
 msgctxt "VisibilityControl|"
 msgid "Turn on AirDrop"
-msgstr "Stop AirDrop"
+msgstr "Turn on AirDrop"
 
 #: ../qml/components/VisibilityControl.qml:144
 msgctxt "VisibilityControl|"
 msgid "Visibility:"
-msgstr "Visibility"
+msgstr "Visibility:"
 
 #: ../qml/components/VisibilityControl.qml:155
 msgctxt "VisibilityControl|"
@@ -1518,18 +1592,13 @@ msgstr "Until disabled"
 #: ../qml/components/VisibilityControl.qml:165
 msgctxt "VisibilityControl|"
 msgid "AirDrop visibility duration"
-msgstr "Default AirDrop visibility duration"
+msgstr "AirDrop visibility duration"
 
 #: ../qml/components/VisibilityControl.qml:175
+#, qt-format
 msgctxt "VisibilityControl|"
-msgid ""
-"Exclusive radio mode (%1) will temporarily disconnect normal Wi-Fi while "
-"AirDrop is active."
-msgstr ""
-"Exclusive radio mode (%1) will temporarily disconnect normal Wi-Fi while "
-"AirDrop is active."
-"Exclusive radio mode can disconnect normal Wi-Fi while an AirDrop session is "
-"active. KDrop has not started a session."
+msgid "Exclusive radio mode (%1) will temporarily disconnect normal Wi-Fi while AirDrop is active."
+msgstr "Exclusive radio mode (%1) will temporarily disconnect normal Wi-Fi while AirDrop is active."
 
 #: ../qml/components/VisibilityControl.qml:175
 msgctxt "VisibilityControl|"
@@ -1550,142 +1619,3 @@ msgstr "Cancel"
 msgctxt "VisibilityControl|"
 msgid "Retry"
 msgstr "Retry"
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "Simulated: %1"
-#~ msgstr "Simulated: %1"
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "%1 (simulated)"
-#~ msgstr "%1 (simulated)"
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid ""
-#~ "Owly reports %1 mode. Starting can disconnect normal Wi-Fi. Continue only "
-#~ "if you accept that impact."
-#~ msgstr ""
-#~ "Owly reports %1 mode. Starting can disconnect normal Wi-Fi. Continue only "
-#~ "if you accept that impact."
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "Default visibility duration: %1"
-#~ msgstr "Default visibility duration: %1"
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "Visible for %1"
-#~ msgstr "Visible for %1"
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "AirDrop visibility ends in %1"
-#~ msgstr "AirDrop visibility ends in %1"
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "Send selected files to %1"
-#~ msgstr "Send selected files to %1"
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "Choose files to send to %1"
-#~ msgstr "Choose files to send to %1"
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid ""
-#~ "%n file(s) were selected from another app. Start a simulated session, "
-#~ "then choose a demo device below to preview a send. No file will be read "
-#~ "or sent."
-#~ msgid_plural ""
-#~ "%n file(s) were selected from another app. Start a simulated session, "
-#~ "then choose a demo device below to preview a send. No file will be read "
-#~ "or sent."
-#~ msgstr[0] ""
-#~ "%n file(s) were selected from another app. Start a simulated session, "
-#~ "then choose a demo device below to preview a send. No file will be read "
-#~ "or sent."
-#~ msgstr[1] ""
-#~ "%n file(s) were selected from another app. Start a simulated session, "
-#~ "then choose a demo device below to preview a send. No file will be read "
-#~ "or sent."
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid ""
-#~ "%n file(s) were selected from another app. Start an AirDrop session, then "
-#~ "choose a nearby device below to send them. KDrop will not start the radio "
-#~ "automatically."
-#~ msgid_plural ""
-#~ "%n file(s) were selected from another app. Start an AirDrop session, then "
-#~ "choose a nearby device below to send them. KDrop will not start the radio "
-#~ "automatically."
-#~ msgstr[0] ""
-#~ "%n file(s) were selected from another app. Start an AirDrop session, then "
-#~ "choose a nearby device below to send them. KDrop will not start the radio "
-#~ "automatically."
-#~ msgstr[1] ""
-#~ "%n file(s) were selected from another app. Start an AirDrop session, then "
-#~ "choose a nearby device below to send them. KDrop will not start the radio "
-#~ "automatically."
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "Incoming transfer from %1, %2"
-#~ msgstr "Incoming transfer from %1, %2"
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "Outgoing transfer to %1, %2"
-#~ msgstr "Outgoing transfer to %1, %2"
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "Incoming offer from %1"
-#~ msgstr "Incoming offer from %1"
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "Sending to %1"
-#~ msgstr "Sending to %1"
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "Owly gives this request an authorization window of %1 seconds."
-#~ msgstr "Owly gives this request an authorization window of %1 seconds."
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "Simulated progress: %1 of %2 compressed archive bytes."
-#~ msgstr "Simulated progress: %1 of %2 compressed archive bytes."
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "Sent %1 of %2 compressed archive bytes."
-#~ msgstr "Sent %1 of %2 compressed archive bytes."
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "%n saved record(s)"
-#~ msgid_plural "%n saved record(s)"
-#~ msgstr[0] "%n saved record(s)"
-#~ msgstr[1] "%n saved record(s)"
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "%1 transfer with %2, %3"
-#~ msgstr "%1 transfer with %2, %3"
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "Open received file %1"
-#~ msgstr "Open received file %1"
-
-#, qt-format
-#~ msgctxt "Main|"
-#~ msgid "Current session ends in %1"
-#~ msgstr "Current session ends in %1"

@@ -1153,6 +1153,7 @@ void OwlyController::handleMessage(const QJsonObject &message)
         const QStringList names = details.value(QStringLiteral("files")).toStringList();
         const QStringList sizes = details.value(QStringLiteral("sizes")).toStringList();
         updateTransfer(id, {{QStringLiteral("transfer_id"), id},
+                            {QStringLiteral("request_id"), requestId},
                             {QStringLiteral("direction"), QStringLiteral("outgoing")},
                             {QStringLiteral("state"), QStringLiteral("sending")},
                             {QStringLiteral("simulated"), message.value(QStringLiteral("simulated")).toBool() || m_mockMode},
@@ -1164,6 +1165,8 @@ void OwlyController::handleMessage(const QJsonObject &message)
                             {QStringLiteral("progressAvailable"), false}});
         addHistoryEntry(id, QStringLiteral("outgoing"), device, names, sizes,
                         QStringLiteral("sending"));
+        if (!requestId.isEmpty())
+            Q_EMIT sendRequestStarted(requestId, id);
     } else if (event == QStringLiteral("transfer.accepted")) {
         const QString id = valueString(message.value(QStringLiteral("transfer_id")));
         updateTransfer(id, {{QStringLiteral("state"), QStringLiteral("transferring")} });
@@ -1243,6 +1246,7 @@ void OwlyController::handleMessage(const QJsonObject &message)
                                 details.value(QStringLiteral("files")).toStringList(),
                                 details.value(QStringLiteral("sizes")).toStringList(),
                                 QStringLiteral("failed"), error);
+                Q_EMIT sendRequestFailed(requestId, error);
             }
         }
         const QString id = valueString(message.value(QStringLiteral("transfer_id")));
@@ -1432,15 +1436,15 @@ void OwlyController::discover(int durationSeconds)
                     {QStringLiteral("duration_seconds"), durationSeconds}});
 }
 
-void OwlyController::sendFiles(const QString &peerId, const QStringList &files)
+QString OwlyController::sendFiles(const QString &peerId, const QStringList &files)
 {
     if (m_mockMode) {
         if (!m_radioActive) {
             setError(tr("Start the simulated AirDrop session before sending files."));
-            return;
+            return {};
         }
         if (files.isEmpty())
-            return;
+            return {};
         setError({});
         const QString transferId = QStringLiteral("mock-outgoing-%1").arg(++m_mockOutgoingCounter);
         const QString requestId = QStringLiteral("mock-request-%1").arg(m_mockOutgoingCounter);
@@ -1470,7 +1474,7 @@ void OwlyController::sendFiles(const QString &peerId, const QStringList &files)
                                {QStringLiteral("reason"), tr("The simulated device rejected this transfer.")},
                                {QStringLiteral("simulated"), true}});
             });
-            return;
+            return requestId;
         }
         QTimer::singleShot(100, this, [this, transferId] {
             if (transferState(transferId) != QStringLiteral("sending"))
@@ -1501,7 +1505,7 @@ void OwlyController::sendFiles(const QString &peerId, const QStringList &files)
                            {QStringLiteral("transfer_id"), transferId},
                            {QStringLiteral("simulated"), true}});
         });
-        return;
+        return requestId;
     }
     QJsonArray paths;
     QStringList names;
@@ -1522,6 +1526,7 @@ void OwlyController::sendFiles(const QString &peerId, const QStringList &files)
                                      {QStringLiteral("files"), names},
                                      {QStringLiteral("sizes"), sizes}});
     }
+    return requestId;
 }
 
 void OwlyController::acceptTransfer(const QString &transferId)
@@ -1574,6 +1579,16 @@ void OwlyController::cancelTransfer(const QString &transferId)
     }
     enqueueCommand({{QStringLiteral("command"), QStringLiteral("cancel")},
                     {QStringLiteral("transfer_id"), transferId}});
+}
+
+qint64 OwlyController::localFileSize(const QString &path) const
+{
+    if (m_mockMode || path.isEmpty())
+        return -1;
+    const QFileInfo info(path);
+    if (!info.exists() || !info.isFile() || info.isSymLink())
+        return -1;
+    return info.size();
 }
 
 void OwlyController::shutdown()

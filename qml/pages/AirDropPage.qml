@@ -36,22 +36,27 @@ Kirigami.ScrollablePage {
 
     readonly property var waitingOffers: (airDrop ? airDrop.transfers : []).filter(t => t.state === "waiting")
     readonly property var inFlightTransfers: (activeTransfers || []).filter(t => t.state !== "waiting")
+    readonly property bool isRadioActive: Boolean(root.airDrop && root.airDrop.radioActive)
+    readonly property bool isRadioStarting: Boolean(root.airDrop && root.airDrop.radioStarting)
 
     actions: [
         Kirigami.Action {
             text: root.inFlightTransfers.length > 0
                   ? qsTr("Transfers (%1)").arg(root.inFlightTransfers.length)
                   : qsTr("Transfers")
+            tooltip: qsTr("View active transfers and history")
             icon.name: "folder-download"
             onTriggered: root.openTransfersRequested()
         },
         Kirigami.Action {
             text: qsTr("Settings")
+            tooltip: qsTr("Configure KDrop preferences")
             icon.name: "settings-configure"
             onTriggered: root.openSettingsRequested()
         },
         Kirigami.Action {
             text: qsTr("Diagnostics")
+            tooltip: qsTr("Hardware and session diagnostics")
             icon.name: "network-wired"
             onTriggered: root.openDiagnosticsRequested()
         }
@@ -86,13 +91,15 @@ Kirigami.ScrollablePage {
             }
         }
 
+        // Centered radar visualization (restrained muted state when off, active pulse when searching)
         DiscoveryRadar {
             Layout.fillWidth: true
-            visible: Boolean(root.airDrop && (root.airDrop.radioActive || root.airDrop.radioStarting))
-            devices: root.airDrop ? root.airDrop.devices : []
-            active: Boolean(root.airDrop && root.airDrop.radioActive)
+            Layout.preferredHeight: Kirigami.Units.gridUnit * (root.isRadioActive ? 13 : 10)
+            devices: root.isRadioActive && root.airDrop ? root.airDrop.devices : []
+            active: root.isRadioActive
             searching: Boolean(root.airDrop && root.airDrop.discovering)
             selectedPeerId: root.selectedPeerId
+            animate: root.visible
             onDeviceActivated: peerId => {
                 if (root.pendingFilePaths.length > 0)
                     root.sendStagedToPeer(peerId)
@@ -101,11 +108,19 @@ Kirigami.ScrollablePage {
             }
         }
 
+        // Purposeful disabled state guidance
+        Kirigami.PlaceholderMessage {
+            Layout.fillWidth: true
+            visible: !root.isRadioActive && !root.isRadioStarting && !Boolean(root.airDrop && root.airDrop.confirmationRequired)
+            text: qsTr("Ready to share nearby")
+            explanation: qsTr("Turn on AirDrop above to discover nearby Apple devices set to Everyone for 10 Minutes.")
+        }
+
         DeviceList {
             Layout.fillWidth: true
-            visible: Boolean(root.airDrop && root.airDrop.radioActive)
+            visible: root.isRadioActive
             devices: root.airDrop ? root.airDrop.devices : []
-            active: Boolean(root.airDrop && root.airDrop.radioActive)
+            active: root.isRadioActive
             searching: Boolean(root.airDrop && root.airDrop.discovering)
             hasPendingFiles: root.pendingFilePaths.length > 0
             selectedPeerId: root.selectedPeerId
@@ -128,6 +143,8 @@ Kirigami.ScrollablePage {
         StagedFiles {
             Layout.fillWidth: true
             filePaths: root.pendingFilePaths
+            airDrop: root.airDrop
+            sizeFormatter: root.sizeFormatter
             onAddRequested: root.chooseFilesRequested()
             onRemoveRequested: index => root.removeStagedFile(index)
             onClearRequested: root.clearStagedFiles()
@@ -156,6 +173,7 @@ Kirigami.ScrollablePage {
                 model: root.inFlightTransfers
                 delegate: TransferCard {
                     required property var modelData
+                    required property int index
                     Layout.fillWidth: true
                     item: modelData
                     airDrop: root.airDrop
@@ -163,6 +181,7 @@ Kirigami.ScrollablePage {
                     simulationMode: root.simulationMode
                     sizeFormatter: root.sizeFormatter
                     timestampFormatter: root.timestampFormatter
+                    showSeparator: index + 1 < root.inFlightTransfers.length
                 }
             }
         }

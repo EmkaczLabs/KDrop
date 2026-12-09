@@ -86,10 +86,11 @@ public:
     Q_INVOKABLE void confirmRadioStart();
     Q_INVOKABLE void stopRadio();
     Q_INVOKABLE void discover(int durationSeconds = 15);
-    Q_INVOKABLE void sendFiles(const QString &peerId, const QStringList &files);
+    Q_INVOKABLE QString sendFiles(const QString &peerId, const QStringList &files);
     Q_INVOKABLE void acceptTransfer(const QString &transferId);
     Q_INVOKABLE void declineTransfer(const QString &transferId);
     Q_INVOKABLE void cancelTransfer(const QString &transferId);
+    Q_INVOKABLE qint64 localFileSize(const QString &path) const;
     Q_INVOKABLE void shutdown();
 
 Q_SIGNALS:
@@ -121,6 +122,8 @@ Q_SIGNALS:
     void transferCompleted(const QString &transferId, const QStringList &paths,
                            const QStringList &urls);
     void transferFailed(const QString &transferId, const QString &message);
+    void sendRequestStarted(const QString &requestId, const QString &transferId);
+    void sendRequestFailed(const QString &requestId, const QString &message);
     void backendEvent(const QVariantMap &event);
 
 private:
